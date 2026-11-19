@@ -34,66 +34,76 @@ yellow_log() {
 
 # Download Github assets requirement:
 dl_gh() {
-  if [ $3 == "prerelease" ]; then
-    local repo=$1
-    for repo in $1 ; do
-      local owner=$2 tag=$3 found=0 assets=0
-      releases=$(wget -qO- "https://api.github.com/repos/$owner/$repo/releases")
-      while read -r line; do
-        if [[ $line == *"\"tag_name\":"* ]]; then
-          tag_name=$(echo $line | cut -d '"' -f 4)
-          if [ "$tag" == "latest" ] || [ "$tag" == "prerelease" ]; then
-            found=1
-          else
-            found=0
-          fi
+  local repo=$1
+  local owner=$2
+  local tag=${3:-latest}
+  local auth_header=()
+  [[ -n "$GITHUB_TOKEN" ]] && auth_header=(--header "Authorization: Bearer $GITHUB_TOKEN")
+  local ua_header=(--header "User-Agent: apk-forge")
+  local dl_count=0
+
+  if [ "$tag" == "prerelease" ]; then
+    local releases api_url
+    api_url="https://api.github.com/repos/$owner/$repo/releases"
+    releases=$(wget -qO- "${auth_header[@]}" "${ua_header[@]}" "$api_url")
+    if [[ -z "$releases" ]] || echo "$releases" | jq -e 'has("message")' >/dev/null 2>&1; then
+      local err_msg
+      err_msg=$(echo "$releases" | jq -r '.message // "Empty response"' 2>/dev/null)
+      red_log "[-] GitHub API error for $owner/$repo ($tag): $err_msg"
+      return 1
+    fi
+
+    local target_release
+    target_release=$(echo "$releases" | jq -r '[.[] | select(.prerelease == true)][0]')
+    [[ "$target_release" == "null" || -z "$target_release" ]] && target_release=$(echo "$releases" | jq -r '.[0]')
+
+    while read -r url names; do
+      [[ -z "$url" || "$url" == "null" ]] && continue
+      if [[ $url != *.asc ]]; then
+        green_log "[+] Downloading $names from $owner"
+        if wget -nv -O "$names" "$url" && [ -s "$names" ]; then
+          ((dl_count++))
+        else
+          rm -f "$names"
         fi
-        if [[ $line == *"\"prerelease\":"* ]]; then
-          prerelease=$(echo $line | cut -d ' ' -f 2 | tr -d ',')
-          if [ "$tag" == "prerelease" ] && [ "$prerelease" == "true" ] ; then
-            found=1
-          elif [ "$tag" == "prerelease" ] && [ "$prerelease" == "false" ]; then
-            found=1
-          fi
-        fi
-        if [[ $line == *"\"assets\":"* ]]; then
-          if [ $found -eq 1 ]; then
-            assets=1
-          fi
-        fi
-        if [[ $line == *"\"browser_download_url\":"* ]]; then
-          if [ $assets -eq 1 ]; then
-            url=$(echo $line | cut -d '"' -f 4)
-            if [[ $url != *.asc ]]; then
-              name=$(basename "$url")
-              wget -q -O "$name" "$url"
-              green_log "[+] Downloading $name from $owner"
-            fi
-          fi
-        fi
-        if [[ $line == *"],"* ]]; then
-          if [ $assets -eq 1 ]; then
-            assets=0
-            break
-          fi
-        fi
-      done <<< "$releases"
-    done
+      fi
+    done < <(echo "$target_release" | jq -r '.assets[]? | "\(.browser_download_url) \(.name)"')
   else
-    for repo in $1 ; do
-      tags=$( [ "$3" == "latest" ] && echo "latest" || echo "tags/$3" )
-      wget -qO- "https://api.github.com/repos/$2/$repo/releases/$tags" \
-        | jq -r '.assets[] | "\(.browser_download_url) \(.name)"' \
-        | while read -r url names; do
-          if [[ $url != *.asc ]]; then
-            if [[ "$3" == "latest" && "$names" == *dev* ]]; then
-              continue
-            fi
-            green_log "[+] Downloading $names from $2"
-            wget -q -O "$names" $url
-          fi
-        done
-    done
+    local tag_path
+    if [[ "$tag" == "latest" ]]; then
+      tag_path="latest"
+    else
+      tag_path="tags/$tag"
+    fi
+    local api_url="https://api.github.com/repos/$owner/$repo/releases/$tag_path"
+    local release_json
+    release_json=$(wget -qO- "${auth_header[@]}" "${ua_header[@]}" "$api_url")
+    if [[ -z "$release_json" ]] || echo "$release_json" | jq -e 'has("message")' >/dev/null 2>&1; then
+      local err_msg
+      err_msg=$(echo "$release_json" | jq -r '.message // "Empty response"' 2>/dev/null)
+      red_log "[-] GitHub API error for $owner/$repo ($tag): $err_msg"
+      return 1
+    fi
+
+    while read -r url names; do
+      [[ -z "$url" || "$url" == "null" ]] && continue
+      if [[ $url != *.asc ]]; then
+        if [[ "$tag" == "latest" && "$names" == *dev* ]]; then
+          continue
+        fi
+        green_log "[+] Downloading $names from $owner"
+        if wget -nv -O "$names" "$url" && [ -s "$names" ]; then
+          ((dl_count++))
+        else
+          rm -f "$names"
+        fi
+      fi
+    done < <(echo "$release_json" | jq -r '.assets[]? | "\(.browser_download_url) \(.name)"')
+  fi
+
+  if [[ $dl_count -eq 0 ]]; then
+    red_log "[-] Failed to download any assets for $owner/$repo ($tag)"
+    return 1
   fi
 }
 
@@ -796,10 +806,12 @@ telegram_dl() {
 
 	if [[ ! -f "./tdl" ]]; then
 		green_log "[+] Downloading tdl from iyear"
+		local auth_header=()
+		[[ -n "$GITHUB_TOKEN" ]] && auth_header=(--header "Authorization: Bearer $GITHUB_TOKEN")
 		local tdl_url
-		tdl_url=$(wget -qO- "https://api.github.com/repos/iyear/tdl/releases/latest" \
+		tdl_url=$(wget -qO- "${auth_header[@]}" --header "User-Agent: apk-forge" "https://api.github.com/repos/iyear/tdl/releases/latest" \
 			| jq -r '.assets[] | select(.name | test("Linux_64bit\\.tar\\.gz$")) | .browser_download_url')
-		wget -q -O ./tdl.tar.gz "$tdl_url"
+		wget -nv -O ./tdl.tar.gz "$tdl_url"
 		if [[ ! -f "./tdl.tar.gz" ]]; then
 			red_log "[-] Failed to download tdl"
 			return 1
@@ -855,9 +867,22 @@ patch() {
 	if [ -f "./download/$in_apk.apk" ]; then
 		echo "Patching with Morphe"
 		unset CI GITHUB_ACTION GITHUB_ACTIONS GITHUB_ACTOR GITHUB_ENV GITHUB_EVENT_NAME GITHUB_EVENT_PATH GITHUB_HEAD_REF GITHUB_JOB GITHUB_REF GITHUB_REPOSITORY GITHUB_RUN_ID GITHUB_RUN_NUMBER GITHUB_SHA GITHUB_WORKFLOW GITHUB_WORKSPACE RUN_ID RUN_NUMBER
+		local mpp_args=""
+		for mpp_file in *.mpp; do
+			[ -f "$mpp_file" ] || continue
+			mpp_args="$mpp_args -p \"$mpp_file\""
+		done
+		if [ -z "$mpp_args" ]; then
+			red_log "[-] Error: No patch file (*.mpp) found in workspace!"
+			exit 1
+		fi
+		if ! ls morphe-desktop-*.jar 1>/dev/null 2>&1; then
+			red_log "[-] Error: Morphe CLI jar (morphe-desktop-*.jar) not found in workspace!"
+			exit 1
+		fi
 		local log_tmp
 		log_tmp=$(mktemp)
-		eval java -jar morphe-desktop-*.jar patch -p *.mpp --options-file ./src/options/$opt_name.json --out=./release/$out_name.apk$excludePatches$includePatches --keystore=./src/keystore/morphe.keystore --force --continue-on-error ./download/$in_apk.apk 2>&1 | tee "$log_tmp"
+		eval java -jar morphe-desktop-*.jar patch $mpp_args --options-file ./src/options/$opt_name.json --out=./release/$out_name.apk$excludePatches$includePatches --keystore=./src/keystore/morphe.keystore --force --continue-on-error ./download/$in_apk.apk 2>&1 | tee "$log_tmp"
 		if grep -q "Applying 0 patches" "$log_tmp"; then
 			red_log "[-] Error: Morphe applied 0 patches to $in_apk! The input APK might be the wrong package or incompatible."
 			rm -f "$log_tmp" "./release/$out_name.apk"
