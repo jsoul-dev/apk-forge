@@ -52,7 +52,7 @@ runs:
     - name: Start CloudflareBypassForScraping
       shell: bash
       run: |
-        docker run -d --name cloudflarebypass -p 8000:8000 ghcr.io/sarperavci/cloudflarebypassforscraping:latest
+        docker run -d --name cloudflarebypass -p 8000:8000 -e CF_CACHE_ENABLED=true -e CF_CHALLENGE_TIMEOUT=60 ghcr.io/sarperavci/cloudflarebypassforscraping:latest
         echo "[*] Waiting for CloudflareBypassForScraping to start..."
         for i in $(seq 1 30); do
           if curl -s http://localhost:8000/ > /dev/null 2>&1; then

@@ -204,9 +204,10 @@ detect_version() {
 	    local all_compat
 	    all_compat=$(java -jar "${jar_prefix}"*.jar $list_patches_flags $patch_glob 2>/dev/null | awk -v pkg="$1" '
 		  BEGIN { found = 0; printing = 0 }
-		  /^Index:/ { if (printing) exit; found = 0 }
-		  /Package name: / { if ($3 == pkg) found = 1 }
+		  /^(INFO: )?Index:/ { found = 0; printing = 0 }
+		  /Package name: / { found = ($3 == pkg); printing = 0 }
 		  /Compatible versions:/ { if (found) printing = 1; next }
+		  /Version codes:|Options:/ { printing = 0; next }
 		  printing && $1 ~ /^[0-9]+\./ {
 		    sub(/:$/, "", $1)
 		    print $1
@@ -227,13 +228,22 @@ _fs_get() {
 	local url=$1
 	local max_retries=3
 	local attempt
+	local payload
+	payload=$(jq -nc --arg url "$url" '{"cmd":"request.get","url":$url,"maxTimeout":60000}')
+	local conn_failures=0
 	for attempt in $(seq 1 $max_retries); do
-		local response
-		response=$(curl -s -X POST 'http://localhost:8191/v1' \
+		local response curl_rc=0
+		response=$(curl -s --max-time 90 -X POST 'http://localhost:8191/v1' \
 			-H 'Content-Type: application/json' \
-			-d "{\"cmd\":\"request.get\",\"url\":\"$url\",\"maxTimeout\":15000}")
+			-d "$payload") || curl_rc=$?
+		if [[ $curl_rc -ne 0 || -z "$response" ]]; then
+			((conn_failures++))
+			yellow_log "[!] FlareSolverr attempt $attempt/$max_retries connection error (rc=$curl_rc): $url"
+			sleep 5
+			continue
+		fi
 		local status
-		status=$(echo "$response" | jq -r '.status // empty')
+		status=$(echo "$response" | jq -r '.status // empty' 2>/dev/null)
 		if [[ "$status" == "ok" ]]; then
 			html=$(echo "$response" | jq -r '.solution.response // empty')
 			export FS_COOKIES
@@ -241,10 +251,13 @@ _fs_get() {
 			user_agent=$(echo "$response" | jq -r '.solution.userAgent // empty')
 			return 0
 		fi
-		yellow_log "[!] FlareSolverr attempt $attempt/$max_retries failed: $url"
+		local err_msg
+		err_msg=$(echo "$response" | jq -r '.message // "unknown error"' 2>/dev/null)
+		yellow_log "[!] FlareSolverr attempt $attempt/$max_retries failed ($err_msg): $url"
 		sleep 5
 	done
 	red_log "[-] FlareSolverr failed after $max_retries attempts: $url"
+	[[ $conn_failures -eq $max_retries ]] && return 2
 	return 1
 }
 
@@ -277,6 +290,8 @@ _cfb_get() {
 		else
 			yellow_log "[!] CFB attempt $attempt/$max_retries: HTTP $http_code: $url"
 		fi
+		rm -f "$response_file" /tmp/cfb_response_headers.txt
+		[[ $attempt -lt $max_retries ]] && sleep 3
 	done
 	return 1
 }
@@ -285,9 +300,14 @@ _FFS_FAILED=0
 
 _cf_get() {
 	if [[ "$_FFS_FAILED" -eq 0 ]]; then
-		_fs_get "$@" && return 0
-		yellow_log "[!] FlareSolverr failed, falling back to CFB"
-		_FFS_FAILED=1
+		local fs_rc=0
+		_fs_get "$@" && return 0 || fs_rc=$?
+		if [[ $fs_rc -eq 2 ]]; then
+			yellow_log "[!] FlareSolverr unreachable, switching to CFB for remaining requests"
+			_FFS_FAILED=1
+		else
+			yellow_log "[!] FlareSolverr failed for this request, falling back to CFB"
+		fi
 	fi
 	_cfb_get "$@"
 }
@@ -305,8 +325,8 @@ get_apk() {
 	local example_urls=()
 	list_url=$(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg].list_url // empty' "$apps_json")
 	while IFS= read -r example_url; do
-		[[ -n "$example_url" ]] && example_urls+=("$example_url")
-	done < <(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg] | .example_url, .example_url2, .example_url3 // empty' "$apps_json")
+		[[ -n "$example_url" && "$example_url" != "null" ]] && example_urls+=("$example_url")
+	done < <(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg] | [.example_url, .example_url2, .example_url3] | map(select(. != null and . != "")) | .[]' "$apps_json")
 
 	if [[ -z "$list_url" ]]; then
 		red_log "[-] Package $pkg_name not found in apps.json"
@@ -355,7 +375,7 @@ get_apk() {
 				fi
 
 				echo "$base_url$test_href"
-				if _cf_get "$base_url$test_href" && [[ "$html" != *"Page Not Found"* && "$html" != *"404 Whoops"* ]]; then
+				if _cf_get "$base_url$test_href" && [[ "$html" != *"Page Not Found"* && "$html" != *"404 Whoops"* && ( "$html" == *"variants-table"* || "$html" == *"downloadButton"* ) ]]; then
 					local is_page_beta=0
 					grep -qiP '<title>[^<]*\b(beta|alpha)\b' <<< "$html" && is_page_beta=1
 
@@ -880,9 +900,11 @@ patch() {
 			red_log "[-] Error: Morphe CLI jar (morphe-desktop-*.jar) not found in workspace!"
 			exit 1
 		fi
+		local force_flag="--force"
+		[[ "$no_force" == "1" ]] && force_flag=""
 		local log_tmp
 		log_tmp=$(mktemp)
-		eval java -jar morphe-desktop-*.jar patch $mpp_args --options-file ./src/options/$opt_name.json --out=./release/$out_name.apk$excludePatches$includePatches --keystore=./src/keystore/morphe.keystore --force --continue-on-error ./download/$in_apk.apk 2>&1 | tee "$log_tmp"
+		eval java -Xmx4g -jar morphe-desktop-*.jar patch $mpp_args --options-file ./src/options/$opt_name.json --out=./release/$out_name.apk$excludePatches$includePatches --keystore=./src/keystore/morphe.keystore $force_flag --continue-on-error ./download/$in_apk.apk 2>&1 | tee "$log_tmp"
 		if grep -q "Applying 0 patches" "$log_tmp"; then
 			red_log "[-] Error: Morphe applied 0 patches to $in_apk! The input APK might be the wrong package or incompatible."
 			rm -f "$log_tmp" "./release/$out_name.apk"
@@ -891,6 +913,7 @@ patch() {
 		rm -f "$log_tmp"
 		unset version
 		unset lock_version
+		unset no_force
 		unset excludePatches
 		unset includePatches
 		if [ ! -s "./release/$out_name.apk" ]; then
@@ -917,7 +940,7 @@ patch_multi() {
 		done
 		local log_tmp
 		log_tmp=$(mktemp)
-		eval java -jar morphe-desktop-*.jar patch $mpp_args --options-file ./src/options/$opt_name.json --out=./release/$out_name.apk --keystore=./src/keystore/morphe.keystore --force --continue-on-error ./download/$in_apk.apk 2>&1 | tee "$log_tmp"
+		eval java -Xmx4g -jar morphe-desktop-*.jar patch $mpp_args --options-file ./src/options/$opt_name.json --out=./release/$out_name.apk --keystore=./src/keystore/morphe.keystore --force --continue-on-error ./download/$in_apk.apk 2>&1 | tee "$log_tmp"
 		if grep -q "Applying 0 patches" "$log_tmp"; then
 			red_log "[-] Error: Morphe applied 0 patches to $in_apk! The input APK might be the wrong package or incompatible."
 			rm -f "$log_tmp" "./release/$out_name.apk"
@@ -1040,7 +1063,7 @@ apk_editor() {
 split_arch() {
 	green_log "[+] Splitting $1 to ${archs[i]}:"
 	if [ -f "./download/$1.apk" ]; then
-		eval java -jar morphe-desktop-*.jar patch \
+		eval java -Xmx4g -jar morphe-desktop-*.jar patch \
 		-p *.mpp $excludePatches$includePatches --options-file ./src/options/$2.json \
 		--striplibs ${archs[i]} \
 		--keystore=./src/keystore/morphe.keystore --force \

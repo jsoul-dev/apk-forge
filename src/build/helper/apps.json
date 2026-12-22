@@ -2,7 +2,8 @@
 	"apkmirror": {
 		"ch.protonmail.android": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=protonmail-encrypted-email",
-			"example_url": "https://www.apkmirror.com/apk/proton-technologies-ag/protonmail-encrypted-email/proton-mail-encrypted-email-7-9-4-release/"
+			"example_url": "https://www.apkmirror.com/apk/proton-ag/protonmail-encrypted-email/proton-mail-encrypted-email-7-12-13-release/",
+			"example_url2": "https://www.apkmirror.com/apk/proton-technologies-ag/protonmail-encrypted-email/proton-mail-encrypted-email-7-9-4-release/"
 		},
 		"ch.protonvpn.android": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=protonvpn-secure-and-free-vpn",
@@ -66,7 +67,9 @@
 		},
 		"com.zhiliaoapp.musically": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=tik-tok-including-musical-ly",
-			"example_url": "https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tiktok-46-9-1-release/"
+			"example_url": "https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tiktok-videos-shop-live-48-2-1-release/",
+			"example_url2": "https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tik-tok-including-musical-ly-48-0-4-release/",
+			"example_url3": "https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tiktok-46-9-1-release/"
 		}
 	}
 }
