@@ -33,7 +33,7 @@ Required for Google Account login and push notifications on **YouTube**, **YouTu
 - **Instagram**: [SysAdminDoc/HushGram](https://github.com/SysAdminDoc/HushGram/releases/latest)
 - **TikTok**: [SysAdminDoc/hushfeed](https://github.com/SysAdminDoc/hushfeed/releases/latest)
 - **Duolingo, Proton Mail & VPN**: [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches/releases/latest)
-- **Twitter / X**: [crimera/piko-newx](https://github.com/crimera/piko-newx/releases/latest)
+- **Twitter / X**: [crimera/piko](https://github.com/crimera/piko/releases/latest)
 - **Pinterest**: [browzomje/browzomje-patches](https://github.com/browzomje/browzomje-patches/releases/latest)
 - **Google Photos**: [Akash-Sriram/morphe-google-photos](https://github.com/Akash-Sriram/morphe-google-photos/releases/latest)
 - **Gboard**: [jasonwu1994/Gboard-patches](https://github.com/jasonwu1994/Gboard-patches/releases/latest)

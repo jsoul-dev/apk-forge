@@ -22,12 +22,12 @@ jobs:
       - name: Check Morphe (YouTube & Music)
         id: check-morphe
         if: steps.check-gh.outputs.internet_error == '0'
-        run: bash src/etc/ci.sh MorpheApp/morphe-patches latest youtube-universal-morphe.apk
+        run: bash src/etc/ci.sh MorpheApp/morphe-patches latest youtube-universal-morphe.apk youtube-music-arm64-v8a-morphe.apk
 
       - name: Check Brave (dh6k)
         id: check-brave
         if: steps.check-gh.outputs.internet_error == '0'
-        run: bash src/etc/ci.sh dh6k/morphe-patches latest brave-browser-stable-arm64-v8a-dh6k.apk
+        run: bash src/etc/ci.sh dh6k/morphe-patches latest brave-browser-stable-arm64-v8a-dh6k.apk brave-browser-beta-arm64-v8a-dh6k.apk
 
       - name: Check Hushfacebook
         id: check-hushfacebook
@@ -52,12 +52,12 @@ jobs:
       - name: Check Hxreborn (Duolingo, Proton)
         id: check-hxreborn
         if: steps.check-gh.outputs.internet_error == '0'
-        run: bash src/etc/ci.sh hxreborn/morphe-patches latest duolingo-universal-hxreborn.apk
+        run: bash src/etc/ci.sh hxreborn/morphe-patches latest duolingo-universal-hxreborn.apk protonmail-universal-hxreborn.apk protonvpn-universal-hxreborn.apk
 
-      - name: Check Piko NewX (Twitter / X)
+      - name: Check Piko (Twitter / X)
         id: check-twitter-piko-newx
         if: steps.check-gh.outputs.internet_error == '0'
-        run: bash src/etc/ci.sh crimera/piko-newx latest twitter-universal-piko-newx.apk
+        run: bash src/etc/ci.sh crimera/piko latest twitter-universal-piko-newx.apk
 
       - name: Check Browzomje (Pinterest)
         id: check-browzomje

@@ -93,7 +93,7 @@ You can explore available patch names for each target in their respective upstre
 - **YouTube & YouTube Music**: [MorpheApp/morphe-patches](https://github.com/MorpheApp/morphe-patches)
 - **Brave & Brave Beta**: [dh6k/morphe-patches](https://github.com/dh6k/morphe-patches)
 - **Facebook, Messenger, Instagram & TikTok**: [SysAdminDoc](https://github.com/SysAdminDoc)
-- **Twitter / X**: [crimera/piko-newx](https://github.com/crimera/piko-newx)
+- **Twitter / X**: [crimera/piko](https://github.com/crimera/piko)
 - **Duolingo, Proton Mail & Proton VPN**: [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches)
 - **Pinterest**: [browzomje/browzomje-patches](https://github.com/browzomje/browzomje-patches)
 - **Google Photos**: [Akash-Sriram/morphe-google-photos](https://github.com/Akash-Sriram/morphe-google-photos)
