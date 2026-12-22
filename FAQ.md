@@ -96,7 +96,7 @@ You can explore available patch names for each target in their respective upstre
 - **Twitter / X**: [crimera/piko](https://github.com/crimera/piko)
 - **Duolingo, Proton Mail & Proton VPN**: [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches)
 - **Pinterest**: [browzomje/browzomje-patches](https://github.com/browzomje/browzomje-patches)
-- **Google Photos**: [Akash-Sriram/morphe-google-photos](https://github.com/Akash-Sriram/morphe-google-photos)
+- **Google Photos**: [k4z3x0r/kazexor-patches](https://github.com/k4z3x0r/kazexor-patches)
 - **Gboard**: [jasonwu1994/Gboard-patches](https://github.com/jasonwu1994/Gboard-patches)
 - **Discord**: [revenge-mod/revenge-xposed](https://github.com/revenge-mod/revenge-xposed)
 

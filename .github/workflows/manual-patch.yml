@@ -216,7 +216,7 @@ jobs:
         uses: ./.github/actions/release
 
   patch_google_photos:
-    name: Patch Google Photos (Akash-Sriram)
+    name: Patch Google Photos (KazeXor)
     if: ${{ github.event.inputs.org == 'GooglePhotos' || github.event.inputs.org == 'All' || inputs.org == 'GooglePhotos' || inputs.org == 'All' }}
     runs-on: ubuntu-latest
     steps:

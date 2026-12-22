@@ -109,7 +109,7 @@
 | **Duolingo** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) | **All Architectures (Universal)** | Android 12L+ | [Download APK](../../releases/download/all/duolingo-universal-hxreborn.apk) | Ad-free learning experience, unlimited hearts, AMOLED theme support. |
 | **Proton Mail** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) | **All Architectures (Universal)** | Android 10+ | [Download APK](../../releases/download/all/protonmail-universal-hxreborn.apk) | Pure black AMOLED dark theme, cleaner layout. |
 | **Proton VPN** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) | **All Architectures (Universal)** | Android 8.0+ | [Download APK](../../releases/download/all/protonvpn-universal-hxreborn.apk) | AMOLED dark theme, visual cleanup. |
-| **Google Photos** | [Akash-Sriram/morphe-google-photos](https://github.com/Akash-Sriram/morphe-google-photos) | **Arm64-v8a** | Android 7.0+ | [Download APK](../../releases/download/all/google-photos-arm64-v8a-akash-sriram.apk) | Unlimited backup spoofing, magic editor unlocking. Requires MicroG. |
+| **Google Photos** | [k4z3x0r/kazexor-patches](https://github.com/k4z3x0r/kazexor-patches) | **Arm64-v8a** | Android 10+ | [Download APK](../../releases/download/all/google-photos-arm64-v8a-kazexor.apk) | Unlimited Pixel backup spoofing, AMOLED theme, hides Gemini/Google One promos, privacy & 4K upgrades. Requires MicroG. |
 
 <p align="center">
   <picture>
@@ -180,5 +180,5 @@ This project does not host, modify, or distribute proprietary code directly with
 
 - [FiorenMas](https://github.com/FiorenMas) for the foundational workflow architecture, CI automation, and repository template that this project streamlined.
 - [Morphe](https://github.com/MorpheApp) & [ReVanced](https://github.com/ReVanced) for patch and patcher frameworks.
-- [dh6k](https://github.com/dh6k/morphe-patches), [SysAdminDoc](https://github.com/SysAdminDoc), [hxreborn](https://github.com/hxreborn/morphe-patches), [crimera](https://github.com/crimera), [browzomje](https://github.com/browzomje), [Akash-Sriram](https://github.com/Akash-Sriram), [jasonwu1994](https://github.com/jasonwu1994), and [revenge-mod](https://github.com/revenge-mod) for patch authoring and maintenance.
+- [dh6k](https://github.com/dh6k/morphe-patches), [SysAdminDoc](https://github.com/SysAdminDoc), [hxreborn](https://github.com/hxreborn/morphe-patches), [crimera](https://github.com/crimera), [browzomje](https://github.com/browzomje), [k4z3x0r](https://github.com/k4z3x0r/kazexor-patches), [jasonwu1994](https://github.com/jasonwu1994), and [revenge-mod](https://github.com/revenge-mod) for patch authoring and maintenance.
 - All trademarks and brand names belong to their respective copyright holders.

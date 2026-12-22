@@ -64,10 +64,10 @@ jobs:
         if: steps.check-gh.outputs.internet_error == '0'
         run: bash src/etc/ci.sh browzomje/browzomje-patches latest pinterest-universal-browzomje.apk
 
-      - name: Check Morphe Google Photos
+      - name: Check Google Photos (KazeXor)
         id: check-google-photos
         if: steps.check-gh.outputs.internet_error == '0'
-        run: bash src/etc/ci.sh Akash-Sriram/morphe-google-photos latest google-photos-arm64-v8a-akash-sriram.apk
+        run: bash src/etc/ci.sh k4z3x0r/kazexor-patches latest google-photos-arm64-v8a-kazexor.apk
 
       - name: Check Gboard Patches
         id: check-gboard
