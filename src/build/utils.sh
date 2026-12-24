@@ -1,144 +1,232 @@
 #!/bin/bash
 
-mkdir ./release ./download
+mkdir -p ./release ./download
 
-#Setup pup for download apk files
+# Setup pup for parsing APKMirror/APKPure HTML
 wget -q -O ./pup.zip https://github.com/ericchiang/pup/releases/download/v0.4.0/pup_v0.4.0_linux_amd64.zip
-unzip "./pup.zip" -d "./" > /dev/null 2>&1
+unzip -o "./pup.zip" -d "./" > /dev/null 2>&1
 pup="./pup"
-#Setup APKEditor for install combine split apks
+
+# Setup APKEditor for merging split APKs
 wget -q -O ./APKEditor.jar https://github.com/REAndroid/APKEditor/releases/download/V1.4.9/APKEditor-1.4.9.jar
 APKEditor="./APKEditor.jar"
-#Find lastest user_agent
-user_agent=$(wget -qO- https://www.whatismybrowser.com/guides/the-latest-user-agent/firefox | tr '\n' ' ' | sed 's#</tr>#\n#g' | grep 'Firefox (Standard)' | sed -n 's/.*<span class="code">\([^<]*Android[^<]*\)<\/span>.*/\1/p') \
+
+# Seed user_agent; replaced at runtime by the UA of invisible-playwright
+user_agent=$(wget -qO- --timeout=15 --tries=1 https://www.whatismybrowser.com/guides/the-latest-user-agent/firefox | tr '\n' ' ' | sed 's#</tr>#\n#g' | grep 'Firefox (Standard)' | sed -n 's/.*<span class="code">\([^<]*Android[^<]*\)<\/span>.*/\1/p') \
 || user_agent=
 [ -z "$user_agent" ] && {
-  user_agent='Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0'
-  echo "[-] Can't found lastest user-agent"
+	user_agent='Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0'
+	echo "[-] Can't find latest user-agent"
 }
 
 #################################################
 
 # Colored output logs
 green_log() {
-    echo -e "\e[32m$1\e[0m"
+	echo -e "\e[32m$1\e[0m"
 }
 red_log() {
-    echo -e "\e[31m$1\e[0m"
+	echo -e "\e[31m$1\e[0m"
 }
 yellow_log() {
-    echo -e "\e[33m$1\e[0m"
+	echo -e "\e[33m$1\e[0m"
 }
 
 #################################################
 
-# Download Github assets requirement:
+# Shared patch release selection for build recipes and scheduled checks
+source ./src/etc/patch-release.sh
+patch_suffix=""
+[[ "${PATCH_CHANNEL:-stable}" == "beta" ]] && patch_suffix="-beta"
+
+dl_patch_release() {
+	local channel=${PATCH_CHANNEL:-stable} release assets name url attempt
+	if ! release=$(patch_release "$1" "$channel"); then
+		red_log "[-] Cannot resolve $channel patch release for $1"
+		exit 1
+	fi
+	if ! assets=$(patch_assets "$channel" <<< "$release"); then
+		red_log "[-] Cannot read patch assets for $1 ($channel)"
+		exit 1
+	fi
+	if [[ $(jq 'length' <<< "$assets") == 0 ]]; then
+		red_log "[-] No patch bundle in selected $channel release for $1"
+		exit 1
+	fi
+	patch_release_tag=$(jq -er '.tag_name | select(type == "string" and length > 0)' <<< "$release") || exit 1
+	green_log "[+] $1 ($channel): $patch_release_tag"
+	while IFS=$'\t' read -r name url; do
+		if [[ -s "$name" ]]; then
+			green_log "[+] Using existing patch bundle $name"
+			continue
+		fi
+		rm -f "$name"
+		green_log "[+] Downloading $name from $1"
+		for attempt in 1 2 3; do
+			if wget -q -O "$name" "$url" && [[ -s "$name" ]]; then
+				break
+			fi
+			rm -f "$name"
+			if [[ "$attempt" -eq 3 ]]; then
+				red_log "[-] Download failed: $name"
+				exit 1
+			fi
+			yellow_log "[!] Retry $attempt/3 downloading $name"
+			sleep "$attempt"
+		done
+	done < <(jq -r '.[] | [.name, .browser_download_url] | @tsv' <<< "$assets")
+}
+
+# Common setup for providers that use the Morphe CLI and channel-aware patch releases
+morphe_requirements() {
+	dl_gh "morphe-desktop" "MorpheApp" "latest"
+	dl_patch_release "$1"
+}
+
+# Download GitHub release assets. CLI tools are verified separately from patch bundles.
 dl_gh() {
-  local repo=$1
-  local owner=$2
-  local tag=${3:-latest}
-  local auth_header=()
-  [[ -n "$GITHUB_TOKEN" ]] && auth_header=(--header "Authorization: Bearer $GITHUB_TOKEN")
-  local ua_header=(--header "User-Agent: apk-forge")
-  local dl_count=0
+	local repo=$1 owner=$2 tag=${3:-latest} cli_kind="" cli_asset="" release_json endpoint url name attempt jar prerelease_tag
+	local -a cli_files=() release_ref=() auth_header=() ua_header=(--header "User-Agent: apk-forge")
+	local dl_count=0
+	[[ -n "${GITHUB_TOKEN:-}" ]] && auth_header=(--header "Authorization: Bearer $GITHUB_TOKEN")
 
-  if [ "$tag" == "prerelease" ]; then
-    local releases api_url
-    api_url="https://api.github.com/repos/$owner/$repo/releases"
-    releases=$(wget -qO- "${auth_header[@]}" "${ua_header[@]}" "$api_url")
-    if [[ -z "$releases" ]] || echo "$releases" | jq -e 'has("message")' >/dev/null 2>&1; then
-      local err_msg
-      err_msg=$(echo "$releases" | jq -r '.message // "Empty response"' 2>/dev/null)
-      red_log "[-] GitHub API error for $owner/$repo ($tag): $err_msg"
-      return 1
-    fi
+	case "$owner/$repo" in
+		MorpheApp/morphe-desktop)
+			cli_kind="morphe"
+			cli_asset="morphe-desktop-*-all.jar"
+			;;
+	esac
 
-    local target_release
-    target_release=$(echo "$releases" | jq -r '[.[] | select(.prerelease == true)][0]')
-    [[ "$target_release" == "null" || -z "$target_release" ]] && target_release=$(echo "$releases" | jq -r '.[0]')
+	if [[ -n "$cli_kind" ]]; then
+		while IFS= read -r jar; do
+			[[ -n "$jar" ]] && cli_files+=("$jar")
+		done < <(compgen -G 'morphe-desktop-*-all.jar' || true)
+		if [[ ${#cli_files[@]} -eq 1 ]] && [[ -s "${cli_files[0]}" ]] && unzip -tq "${cli_files[0]}" >/dev/null 2>&1; then
+			green_log "[+] Using existing Morphe CLI ${cli_files[0]}"
+			return 0
+		fi
+		rm -f morphe-desktop-*-all.jar
 
-    while read -r url names; do
-      [[ -z "$url" || "$url" == "null" ]] && continue
-      if [[ $url != *.asc ]]; then
-        green_log "[+] Downloading $names from $owner"
-        if wget -nv -O "$names" "$url" && [ -s "$names" ]; then
-          ((dl_count++))
-        else
-          rm -f "$names"
-        fi
-      fi
-    done < <(echo "$target_release" | jq -r '.assets[]? | "\(.browser_download_url) \(.name)"')
-  else
-    local tag_path
-    if [[ "$tag" == "latest" ]]; then
-      tag_path="latest"
-    else
-      tag_path="tags/$tag"
-    fi
-    local api_url="https://api.github.com/repos/$owner/$repo/releases/$tag_path"
-    local release_json
-    release_json=$(wget -qO- "${auth_header[@]}" "${ua_header[@]}" "$api_url")
-    if [[ -z "$release_json" ]] || echo "$release_json" | jq -e 'has("message")' >/dev/null 2>&1; then
-      local err_msg
-      err_msg=$(echo "$release_json" | jq -r '.message // "Empty response"' 2>/dev/null)
-      red_log "[-] GitHub API error for $owner/$repo ($tag): $err_msg"
-      return 1
-    fi
+		if [[ "$tag" == "prerelease" ]]; then
+			prerelease_tag=$(gh api "repos/$owner/$repo/releases?per_page=100" --jq '[.[] | select(.draft == false and .prerelease == true)][0].tag_name') || {
+				red_log "[-] Cannot resolve the latest prerelease for $owner/$repo"
+				exit 1
+			}
+			if [[ -z "$prerelease_tag" || "$prerelease_tag" == "null" ]]; then
+				red_log "[-] No prerelease found for $owner/$repo"
+				exit 1
+			fi
+			release_ref=("$prerelease_tag")
+		elif [[ "$tag" != "latest" ]]; then
+			release_ref=("$tag")
+		fi
+		for attempt in 1 2 3; do
+			if gh release download "${release_ref[@]}" --repo "$owner/$repo" --pattern "$cli_asset" --clobber; then
+				cli_files=()
+				while IFS= read -r jar; do
+					[[ -n "$jar" ]] && cli_files+=("$jar")
+				done < <(compgen -G 'morphe-desktop-*-all.jar' || true)
+				if [[ ${#cli_files[@]} -eq 1 ]] && [[ -s "${cli_files[0]}" ]] && unzip -tq "${cli_files[0]}" >/dev/null 2>&1; then
+					green_log "[+] Downloaded and verified ${cli_files[0]} from $owner"
+					return 0
+				fi
+				rm -f morphe-desktop-*-all.jar
+			fi
+			if [[ "$attempt" -lt 3 ]]; then
+				yellow_log "[!] $owner/$repo CLI download attempt $attempt/3 failed"
+				sleep $((attempt * 5))
+			fi
+		done
+		red_log "[-] Cannot download a valid $owner/$repo CLI"
+		exit 1
+	fi
 
-    while read -r url names; do
-      [[ -z "$url" || "$url" == "null" ]] && continue
-      if [[ $url != *.asc ]]; then
-        if [[ "$tag" == "latest" && "$names" == *dev* ]]; then
-          continue
-        fi
-        green_log "[+] Downloading $names from $owner"
-        if wget -nv -O "$names" "$url" && [ -s "$names" ]; then
-          ((dl_count++))
-        else
-          rm -f "$names"
-        fi
-      fi
-    done < <(echo "$release_json" | jq -r '.assets[]? | "\(.browser_download_url) \(.name)"')
-  fi
+	if [[ "$tag" == "prerelease" ]]; then
+		release_json=$(wget -qO- "${auth_header[@]}" "${ua_header[@]}" "https://api.github.com/repos/$owner/$repo/releases") || {
+			red_log "[-] Cannot retrieve releases for $owner/$repo"
+			exit 1
+		}
+		release_json=$(jq -ce '[.[] | select(.draft == false and .prerelease == true)][0] // empty' <<< "$release_json") || {
+			red_log "[-] No prerelease found for $owner/$repo"
+			exit 1
+		}
+	else
+		[[ "$tag" == "latest" ]] && endpoint="latest" || endpoint="tags/$tag"
+		release_json=$(wget -qO- "${auth_header[@]}" "${ua_header[@]}" "https://api.github.com/repos/$owner/$repo/releases/$endpoint") || {
+			red_log "[-] Cannot retrieve $owner/$repo release $tag"
+			exit 1
+		}
+	fi
 
-  if [[ $dl_count -eq 0 ]]; then
-    red_log "[-] Failed to download any assets for $owner/$repo ($tag)"
-    return 1
-  fi
+	if [[ -z "$release_json" || "$release_json" == "null" ]] || jq -e 'has("message")' >/dev/null 2>&1 <<< "$release_json"; then
+		red_log "[-] No matching release found for $owner/$repo ($tag)"
+		exit 1
+	fi
+
+	while IFS=$'\t' read -r url name; do
+		[[ -n "$url" && -n "$name" && "$url" != *.asc ]] || continue
+		[[ "$tag" != "latest" || "$name" != *dev* ]] || continue
+
+		if [[ "$name" == *.mpp ]]; then
+			if [[ -s "$name" ]]; then
+				green_log "[+] Using existing patch bundle $name"
+				((dl_count++))
+				continue
+			fi
+			rm -f "$name"
+		fi
+
+		green_log "[+] Downloading $name from $owner"
+		for attempt in 1 2 3; do
+			if wget -q -O "$name" "$url" && [[ -s "$name" ]]; then
+				((dl_count++))
+				break
+			fi
+			rm -f "$name"
+			if [[ "$attempt" -eq 3 ]]; then
+				red_log "[-] Download failed: $name"
+				exit 1
+			fi
+			yellow_log "[!] Retry $attempt/3 downloading $name"
+			sleep "$attempt"
+		done
+	done < <(jq -r '.assets[]? | [.browser_download_url, .name] | @tsv' <<< "$release_json")
+
+	if [[ "$dl_count" -eq 0 ]]; then
+		red_log "[-] Failed to download any assets for $owner/$repo ($tag)"
+		exit 1
+	fi
 }
 
 dl_gl() {
-  local repo=$1 owner=$2 tag=${3:-latest}
-  local project_path="${owner}%2F${repo}"
-  local api_url="https://gitlab.com/api/v4/projects/${project_path}/releases"
+	local repo=$1 owner=$2 tag=${3:-latest}
+	local project_path="${owner}%2F${repo}"
+	local api_url="https://gitlab.com/api/v4/projects/${project_path}/releases"
 
-  local releases
-  releases=$(wget -qO- "$api_url")
+	local releases
+	releases=$(wget -qO- "$api_url")
 
-  local release
-  if [[ "$tag" == "latest" ]]; then
-    release=$(echo "$releases" | jq -r '[.[] | select(.tag_name | test("-dev") | not)][0]')
-  elif [[ "$tag" == "prerelease" ]]; then
-    release=$(echo "$releases" | jq -r '[.[] | select(.tag_name | test("-dev"))][0]')
-  else
-    release=$(wget -qO- "$api_url/$tag")
-  fi
+	local release
+	if [[ "$tag" == "latest" ]]; then
+		release=$(echo "$releases" | jq -r '[.[] | select(.tag_name | test("-dev") | not)][0]')
+	elif [[ "$tag" == "prerelease" ]]; then
+		release=$(echo "$releases" | jq -r '[.[] | select(.tag_name | test("-dev"))][0]')
+	else
+		release=$(wget -qO- "$api_url/$tag")
+	fi
 
-  if [[ -z "$release" ]] || [[ "$release" == "null" ]]; then
-    red_log "[-] No matching release found for $owner/$repo ($tag)"
-    return 1
-  fi
+	if [[ -z "$release" ]] || [[ "$release" == "null" ]]; then
+		red_log "[-] No matching release found for $owner/$repo ($tag)"
+		return 1
+	fi
 
-  local tag_name
-  tag_name=$(echo "$release" | jq -r '.tag_name')
-
-  echo "$release" | jq -r '.assets.links[] | "\(.direct_asset_url // .url) \(.name)"' | \
-    while read -r url name; do
-      if [[ -n "$url" ]] && [[ "$url" != "null" ]] && [[ $url != *.asc ]]; then
-        green_log "[+] Downloading $name from $owner"
-        wget -q -O "$name" "$url"
-      fi
-    done
+	echo "$release" | jq -r '.assets.links[] | "\(.direct_asset_url // .url) \(.name)"' | \
+		while read -r url name; do
+			if [[ -n "$url" ]] && [[ "$url" != "null" ]] && [[ $url != *.asc ]]; then
+				green_log "[+] Downloading $name from $owner"
+				wget -q -O "$name" "$url"
+			fi
+		done
 }
 
 #################################################
@@ -147,27 +235,37 @@ dl_gl() {
 get_patches_key() {
 	excludePatches=""
 	includePatches=""
+	keepPrefix=""
+	exclusivePatches=""
 	excludeLinesFound=false
 	includeLinesFound=false
 
 	local patchDir="src/patches/$1"
 	local patch_name line1 line2
 
-	sed -i 's/\r$//' "$patchDir/include-patches"
-	sed -i 's/\r$//' "$patchDir/exclude-patches"
+	[ -f "$patchDir/include-patches" ] && sed -i 's/\r$//' "$patchDir/include-patches"
+	[ -f "$patchDir/exclude-patches" ] && sed -i 's/\r$//' "$patchDir/exclude-patches"
+	if [ -f "$patchDir/keep-prefix" ]; then
+		sed -i 's/\r$//' "$patchDir/keep-prefix"
+		keepPrefix=$(grep -m1 -v '^[[:space:]]*$' "$patchDir/keep-prefix" | sed 's/[[:space:]]*$//')
+	fi
 
-	while IFS= read -r line1 || [[ -n "$line1" ]]; do
-		[[ -z "$line1" ]] && continue
-		excludePatches+=" -d \"$line1\""
-		excludeLinesFound=true
-	done < "$patchDir/exclude-patches"
+	if [ -f "$patchDir/exclude-patches" ]; then
+		while IFS= read -r line1 || [[ -n "$line1" ]]; do
+			[[ -z "$line1" ]] && continue
+			excludePatches+=" -d \"$line1\""
+			excludeLinesFound=true
+		done < "$patchDir/exclude-patches"
+	fi
 
-	while IFS= read -r line2 || [[ -n "$line2" ]]; do
-		[[ -z "$line2" ]] && continue
-		patch_name="${line2%%|*}"
-		includePatches+=" -e \"$patch_name\""
-		includeLinesFound=true
-	done < "$patchDir/include-patches"
+	if [ -f "$patchDir/include-patches" ]; then
+		while IFS= read -r line2 || [[ -n "$line2" ]]; do
+			[[ -z "$line2" ]] && continue
+			patch_name="${line2%%|*}"
+			includePatches+=" -e \"$patch_name\""
+			includeLinesFound=true
+		done < "$patchDir/include-patches"
+	fi
 
 	if [ "$excludeLinesFound" = false ]; then
 		excludePatches=""
@@ -176,147 +274,261 @@ get_patches_key() {
 		includePatches=""
 	fi
 
+	if [ -f "$patchDir/exclusive" ]; then
+		sed -i 's/\r$//' "$patchDir/exclusive"
+		case "$(grep -m1 -v '^[[:space:]]*$' "$patchDir/exclusive" | tr -d '[:space:]')" in
+			1|true|yes|on) exclusivePatches=" --exclusive" ;;
+		esac
+	fi
+	if [ -n "$exclusivePatches" ] && [ "$includeLinesFound" = false ]; then
+		yellow_log "[!] exclusive is on but include-patches is empty, ignoring: $1"
+		exclusivePatches=""
+	fi
+
 	export excludePatches
 	export includePatches
+	export keepPrefix
+	export exclusivePatches
 }
 
 #################################################
 
 _req() {
-    local cookie_args=()
-    [[ -n "$FS_COOKIES" ]] && cookie_args=(--header "Cookie: $FS_COOKIES")
-    if [ "$2" = "-" ]; then
-        wget -nv -O "$2" --header="User-Agent: $user_agent" --header="Content-Type: application/octet-stream" --header="Accept-Language: en-US,en;q=0.9" --header="Connection: keep-alive" --header="Upgrade-Insecure-Requests: 1" --header="Cache-Control: max-age=0" --header="Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8" "${cookie_args[@]}" --keep-session-cookies --timeout=30 "$1" || rm -f "$2"
-    else
-        wget -nv -O "./download/$2" --header="User-Agent: $user_agent" --header="Content-Type: application/octet-stream" --header="Accept-Language: en-US,en;q=0.9" --header="Connection: keep-alive" --header="Upgrade-Insecure-Requests: 1" --header="Cache-Control: max-age=0" --header="Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8" "${cookie_args[@]}" --keep-session-cookies --timeout=30 "$1" || rm -f "./download/$2"
-    fi
+	local cookie_args=()
+	[[ -n "${FS_COOKIES:-}" ]] && cookie_args=(--header "Cookie: $FS_COOKIES")
+	if [ "$2" = "-" ]; then
+		wget -nv -O "$2" --header="User-Agent: $user_agent" --header="Content-Type: application/octet-stream" --header="Accept-Language: en-US,en;q=0.9" --header="Connection: keep-alive" --header="Upgrade-Insecure-Requests: 1" --header="Cache-Control: max-age=0" --header="Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8" "${cookie_args[@]}" --keep-session-cookies --timeout=30 "$1" || rm -f "$2"
+	else
+		wget -nv -O "./download/$2" --header="User-Agent: $user_agent" --header="Content-Type: application/octet-stream" --header="Accept-Language: en-US,en;q=0.9" --header="Connection: keep-alive" --header="Upgrade-Insecure-Requests: 1" --header="Cache-Control: max-age=0" --header="Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8" "${cookie_args[@]}" --keep-session-cookies --timeout=30 "$1" || rm -f "./download/$2"
+	fi
 }
 req() {
-    _req "$1" "$2"
+	_req "$1" "$2"
+}
+
+# List compatible versions for a package from the loaded Morphe patch bundle.
+list_versions_morphe() {
+	local patch_list
+	patch_list=$(java -jar morphe-desktop-*.jar list-patches --with-packages --with-versions --with-options --patches *.mpp) || return 1
+	awk -v pkg="$1" '
+		BEGIN { found = 0; printing = 0 }
+		/^(INFO: )?Index:/ { found = 0; printing = 0 }
+		/Package name: / { found = ($3 == pkg); printing = 0 }
+		/Compatible versions:/ { if (found) printing = 1; next }
+		/Version codes:|Options:/ { printing = 0; next }
+		printing && $1 ~ /^[0-9]+(\.|:?$)/ {
+			v = $1; sub(/:$/, "", v)
+			if ($2 == "build" && $3 ~ /^[0-9]+:?$/) { b = $3; sub(/:$/, "", b); v = v " build " b }
+			print v
+		}
+	' <<< "$patch_list" | sort -u -V
+}
+
+detect_version_morphe() {
+	detected_versions=()
+	if [ -z "$version" ] && [ "${lock_version:-0}" != "1" ]; then
+		local morphe_jar="morphe-desktop-"
+
+		if [[ $(ls "${morphe_jar}"*.jar 2>/dev/null) =~ ${morphe_jar}([0-9]+) ]]; then
+			local versions v_line
+			versions=$(list_versions_morphe "$1") || return 1
+			if [[ -n "$versions" ]]; then
+				while IFS= read -r v_line; do
+					[[ -n "$v_line" ]] && detected_versions+=("$v_line")
+				done < <(printf '%s\n' "$versions" | sort -rVu)
+				version="${detected_versions[0]}"
+			fi
+		else
+			yellow_log "[!] ${morphe_jar}*.jar not found, cannot detect version from *.mpp"
+		fi
+	fi
+}
+
+patch_format() {
+	if [ -n "$(ls ./*.mpp 2> /dev/null | head -n1)" ]; then
+		echo "morphe"
+	fi
 }
 
 detect_version() {
-	if [ -z "$version" ] && [ "$lock_version" != "1" ]; then
-	  local jar_prefix="morphe-desktop-" patch_glob="*.mpp"
-
-	  if [[ $(ls "${jar_prefix}"*.jar 2>/dev/null) =~ ${jar_prefix}([0-9]+) ]]; then
-	    list_patches_flags="list-patches --with-packages --with-versions --with-options --patches"
-	    local all_compat
-	    all_compat=$(java -jar "${jar_prefix}"*.jar $list_patches_flags $patch_glob 2>/dev/null | awk -v pkg="$1" '
-		  BEGIN { found = 0; printing = 0 }
-		  /^(INFO: )?Index:/ { found = 0; printing = 0 }
-		  /Package name: / { found = ($3 == pkg); printing = 0 }
-		  /Compatible versions:/ { if (found) printing = 1; next }
-		  /Version codes:|Options:/ { printing = 0; next }
-		  printing && $1 ~ /^[0-9]+\./ {
-		    sub(/:$/, "", $1)
-		    print $1
-		  }
-		' | sort -u -V -r)
-	    if [[ -n "$all_compat" ]]; then
-	      detected_versions=()
-	      while IFS= read -r v_line; do
-	        [[ -n "$v_line" ]] && detected_versions+=("$v_line")
-	      done <<< "$all_compat"
-	      version="${detected_versions[0]}"
-	    fi
-	  fi
+	local patch_type
+	patch_type=$(patch_format)
+	if [ -z "$patch_type" ]; then
+		yellow_log "[!] No .mpp patch file found, skipping version detection [$1]"
+	elif [ -n "$version" ] || [ "${lock_version:-0}" == "1" ]; then
+		detected_versions=()
+		green_log "[+] Using selected version: $version [$1]"
+	else
+		detect_version_morphe "$1"
 	fi
 }
 
-_fs_get() {
-	local url=$1
-	local max_retries=3
-	local attempt
-	local payload
-	payload=$(jq -nc --arg url "$url" '{"cmd":"request.get","url":$url,"maxTimeout":60000}')
-	local conn_failures=0
-	for attempt in $(seq 1 $max_retries); do
-		local response curl_rc=0
-		response=$(curl -s --max-time 90 -X POST 'http://localhost:8191/v1' \
-			-H 'Content-Type: application/json' \
-			-d "$payload") || curl_rc=$?
-		if [[ $curl_rc -ne 0 || -z "$response" ]]; then
-			((conn_failures++))
-			yellow_log "[!] FlareSolverr attempt $attempt/$max_retries connection error (rc=$curl_rc): $url"
-			sleep 5
-			continue
-		fi
-		local status
-		status=$(echo "$response" | jq -r '.status // empty' 2>/dev/null)
-		if [[ "$status" == "ok" ]]; then
-			html=$(echo "$response" | jq -r '.solution.response // empty')
-			export FS_COOKIES
-			FS_COOKIES=$(echo "$response" | jq -r '[.solution.cookies[] | .name + "=" + .value] | join("; ")')
-			user_agent=$(echo "$response" | jq -r '.solution.userAgent // empty')
-			return 0
-		fi
-		local err_msg
-		err_msg=$(echo "$response" | jq -r '.message // "unknown error"' 2>/dev/null)
-		yellow_log "[!] FlareSolverr attempt $attempt/$max_retries failed ($err_msg): $url"
-		sleep 5
-	done
-	red_log "[-] FlareSolverr failed after $max_retries attempts: $url"
-	[[ $conn_failures -eq $max_retries ]] && return 2
-	return 1
+_detect_socks5_proxy() {
+	timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9099' 2> /dev/null || return 1
+	echo "socks5://host.docker.internal:9099"
 }
-
-_cfb_get() {
-	local url=$1
-	local max_retries=3
-	local attempt
-
-	for attempt in $(seq 1 $max_retries); do
-		local response_file
-		rm -f /tmp/cfb_response_headers.txt
-		response_file=$(mktemp)
-		local http_code
-		http_code=$(curl -s -o "$response_file" -w '%{http_code}' \
-			-D /tmp/cfb_response_headers.txt \
-			-G --data-urlencode "url=$url" \
-			--max-time 120 \
-			"http://localhost:8000/html")
-		if [[ "$http_code" == "200" ]]; then
-			html=$(cat "$response_file")
-			if [[ -n "$html" ]]; then
-				export FS_COOKIES
-				FS_COOKIES=$(grep -i '^x-cf-bypasser-cookies:' /tmp/cfb_response_headers.txt 2>/dev/null | cut -d':' -f2- | xargs)
-				local cfb_ua
-				cfb_ua=$(grep -i '^x-cf-bypasser-user-agent:' /tmp/cfb_response_headers.txt 2>/dev/null | cut -d':' -f2- | xargs)
-				[[ -n "$cfb_ua" ]] && user_agent="$cfb_ua"
-				rm -f "$response_file" /tmp/cfb_response_headers.txt
-				return 0
-			fi
-		else
-			yellow_log "[!] CFB attempt $attempt/$max_retries: HTTP $http_code: $url"
-		fi
-		rm -f "$response_file" /tmp/cfb_response_headers.txt
-		[[ $attempt -lt $max_retries ]] && sleep 3
-	done
-	return 1
-}
-
-_FFS_FAILED=0
 
 _cf_get() {
-	if [[ "$_FFS_FAILED" -eq 0 ]]; then
-		local fs_rc=0
-		_fs_get "$@" && return 0 || fs_rc=$?
-		if [[ $fs_rc -eq 2 ]]; then
-			yellow_log "[!] FlareSolverr unreachable, switching to CFB for remaining requests"
-			_FFS_FAILED=1
-		else
-			yellow_log "[!] FlareSolverr failed for this request, falling back to CFB"
-		fi
-	fi
-	_cfb_get "$@"
+	_invpw_get "$@"
 }
 
+# invisible-playwright render request, used as the Cloudflare bypass
+_invpw_get() {
+	local url=$1
+	local endpoint="${INVPW_WS:-}"
+	[[ -n "$endpoint" ]] || endpoint="$(cat /tmp/invpw-ws-endpoint.txt 2>/dev/null || true)"
+	if [[ -z "$endpoint" ]]; then
+		yellow_log "[!] invisible-playwright endpoint missing (/tmp/invpw-ws-endpoint.txt)"
+		return 1
+	fi
+	local helper="./src/build/helper/invpw_render.py"
+	[[ -f "$helper" ]] || { yellow_log "[!] invisible-playwright helper missing: $helper"; return 1; }
+	local python_bin
+	python_bin=$(command -v python || command -v python3 || true)
+	[[ -n "$python_bin" ]] || { yellow_log "[!] python not found for invisible-playwright helper"; return 1; }
+	local invpw_python="/tmp/invpw-venv/bin/python"
+	[[ -x "$invpw_python" ]] && python_bin="$invpw_python"
+	[[ -x "$python_bin" ]] || { yellow_log "[!] invisible-playwright venv python missing: $python_bin"; return 1; }
+	local proxy=""
+	local result status rendered_title rendered_html rendered_cookies rendered_ua invpw_err
+	invpw_err=$(mktemp)
+	result=$("$python_bin" "$helper" "$endpoint" "$url" "$proxy" "${FS_COOKIES:-}" 2>"$invpw_err") || {
+		sed 's/^/    /' "$invpw_err" >&2 || true
+		rm -f "$invpw_err"
+		return 1
+	}
+	rm -f "$invpw_err"
+	status=$(echo "$result" | jq -r '.status // 0' 2>/dev/null)
+	if [[ "$status" =~ ^[0-9]+$ && "$status" -ge 400 ]]; then
+		rendered_title=$(echo "$result" | jq -r '.title // empty' 2>/dev/null)
+		yellow_log "[!] invisible-playwright HTTP $status${rendered_title:+ (title: $rendered_title)} for $url"
+		return 1
+	fi
+	rendered_html=$(echo "$result" | jq -r '.html // empty' 2>/dev/null)
+	if [[ -z "$rendered_html" ]]; then
+		yellow_log "[!] invisible-playwright returned empty HTML for $url"
+		return 1
+	fi
+	html="$rendered_html"
+	rendered_cookies=$(echo "$result" | jq -r '.cookies // empty' 2>/dev/null)
+	if [[ -n "$rendered_cookies" ]]; then
+		export FS_COOKIES
+		FS_COOKIES="$rendered_cookies"
+	fi
+	rendered_ua=$(echo "$result" | jq -r '.user_agent // empty' 2>/dev/null)
+	[[ -n "$rendered_ua" ]] && user_agent="$rendered_ua"
+	return 0
+}
+
+_is_archive() {
+	local f=$1 magic
+	[[ -s "$f" ]] || return 1
+	magic=$(head -c 4 "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+	[[ "$magic" == "504b0304" || "$magic" == "504b0506" ]]
+}
+
+# Verify the actual stock APK, not just the version in the download URL.
+verify_stock_apk() {
+	local apk=$1 pkg_name=$2 selected_version=$3
+	shift 3
+	local aapt badging arch
+	[[ -n "${ANDROID_HOME:-}" && -d "$ANDROID_HOME/build-tools" ]] || return 1
+	aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n1)
+	[[ -x "$aapt" && -s "$apk" ]] || return 1
+	badging=$("$aapt" dump badging "$apk") || return 1
+	grep '^package:' <<< "$badging" | grep -Fq "package: name='$pkg_name' " || return 1
+	grep '^package:' <<< "$badging" | grep -Fq " versionName='$selected_version'" || return 1
+	for arch in "$@"; do
+		[[ -z "$arch" ]] || { grep '^native-code:' <<< "$badging" | grep -Fq "'$arch'" || return 1; }
+	done
+	green_log "[+] Verified $pkg_name $selected_version $*"
+}
+
+# Optional seventh argument: apkmirror (default), apkpure or apkpure-first.
+# Optional eighth argument: regex alternation of allowed APKMirror version codes.
 get_apk() {
 	local pkg_name=$1 apk_name=$2
 	local pkg_type=${3:-apk} arch=${4:-} dpi=${5:-} minver=${6:-}
-	local allow_near_version=${near_version:-0}
+	local source_mode=${7:-apkmirror} allow_near_version=${near_version:-0}
+	local version_codes=${8:-}
 	unset near_version
+
+	detect_version "$pkg_name" || return 1
+	if [[ -n "${prefer_version:-}" ]]; then
+		version=$(printf '%s\n' "$version" "$prefer_version" | sort -V | tail -n1)
+		unset prefer_version
+	fi
+	export version
+
+	if [[ "$source_mode" == "apkmirror" ]]; then
+		_get_apkmirror "$pkg_name" "$apk_name" "$pkg_type" "$arch" "$dpi" "$minver" "$allow_near_version" "$version_codes"
+		return $?
+	fi
+
+	local sources=(apkpure)
+	case "$source_mode" in
+		apkpure) ;;
+		apkpure-first) sources+=(apkmirror) ;;
+		*) red_log "[-] Unknown APK source mode: $source_mode"; return 1 ;;
+	esac
+	if [[ -z "$version" || -n "$dpi" || -n "$minver" || "$pkg_type" == "bundle_extract" ]]; then
+		red_log "[-] APKPure source mode requires a version and a standalone output without DPI/minimum Android filters"
+		return 1
+	fi
+
+	local source apk="./download/$apk_name.apk" selected_version="$version"
+
+	for source in "${sources[@]}"; do
+		rm -f "$apk" || return 1
+		if [[ "$source" == "apkpure" ]]; then
+			get_apkpure "$pkg_name" "$apk_name" "$pkg_type" "$selected_version" || continue
+		else
+			yellow_log "[!] APKPure failed, trying APKMirror for the same version"
+			_get_apkmirror "$pkg_name" "$apk_name" "$pkg_type" "$arch" "$dpi" "$minver" 0 || continue
+		fi
+
+		if verify_stock_apk "$apk" "$pkg_name" "$selected_version" "$arch"; then
+			return 0
+		fi
+		red_log "[-] Expected $pkg_name version $selected_version ${arch:-} in $apk_name.apk from $source"
+	done
+	rm -f "$apk"
+	return 1
+}
+
+# Substitute a release version without dropping integer or build-labelled versions.
+_apkmirror_version_href() {
+	local href=${1%/} selected=$2 slug_ver target_ver slug
+	slug=${href##*/}
+	if [[ "$selected" =~ ^[0-9]+$ ]]; then
+		slug_ver=$(grep -oP '[0-9]+(?=-release/)' <<< "$slug/" | tail -1)
+		target_ver=$selected
+	elif [[ "$selected" == *" build "* ]]; then
+		slug_ver=$(grep -oP '[0-9]+(-[0-9]+)+-build-[0-9]+' <<< "$slug/" | tail -1)
+		target_ver=$(tr '. ' '-' <<< "$selected")
+	else
+		slug_ver=$(grep -oP '\d+(-\d+)+' <<< "$slug/" | tail -1)
+		target_ver=$(tr '.' '-' <<< "$selected" | grep -oP '\d+(-\d+)+')
+	fi
+	[[ -n "$slug_ver" && -n "$target_ver" ]] || return 1
+	# Replace only in the release slug, never in the publisher or app path.
+	printf '%s/%s%s%s/\n' "${href%/*}" "${slug%"$slug_ver"*}" "$target_ver" "${slug##*"$slug_ver"}"
+}
+
+_apkmirror_rows_json() {
+	local primary_json
+	primary_json=$(echo "$1" | $pup '#primary h5.appRowTitle a.fontBlack json{}')
+	if [[ -n "$primary_json" && "$primary_json" != "[]" ]]; then
+		printf '%s\n' "$primary_json"
+	else
+		echo "$1" | $pup 'h5.appRowTitle a.fontBlack json{}'
+	fi
+}
+
+_get_apkmirror() {
+	local pkg_name=$1 apk_name=$2
+	local pkg_type=${3:-apk} arch=${4:-} dpi=${5:-} minver=${6:-}
+	local allow_near_version=${7:-0} version_codes=${8:-}
 	local base_url="https://www.apkmirror.com"
 	local html=""
 
@@ -325,8 +537,11 @@ get_apk() {
 	local example_urls=()
 	list_url=$(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg].list_url // empty' "$apps_json")
 	while IFS= read -r example_url; do
-		[[ -n "$example_url" && "$example_url" != "null" ]] && example_urls+=("$example_url")
-	done < <(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg] | [.example_url, .example_url2, .example_url3] | map(select(. != null and . != "")) | .[]' "$apps_json")
+		[[ -n "$example_url" ]] && example_urls+=("$example_url")
+	done < <(jq -r --arg pkg "$pkg_name" '
+		.apkmirror[$pkg] // {} | to_entries[]
+		| select(.key | test("^example_url[0-9]*$")) | .value
+	' "$apps_json")
 
 	if [[ -z "$list_url" ]]; then
 		red_log "[-] Package $pkg_name not found in apps.json"
@@ -340,13 +555,20 @@ get_apk() {
 		base_apk="$apk_name.apk"
 	fi
 
-	detect_version "$pkg_name"
-	version=$(printf '%s\n' "$version" "$prefer_version" | sort -V | tail -n1)
-	unset prefer_version
-	export version
-
 	green_log "[+] Detected version: ${version:-latest} [$pkg_name]"
 	green_log "[+] Downloading $apk_name (type=$pkg_type arch=${arch:-any} dpi=$dpi)"
+
+	local strip_suffix grouped_ver
+	strip_suffix=$(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg].strip_version_suffix // false' "$apps_json")
+	grouped_ver=$(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg].grouped_version // false' "$apps_json")
+
+	local lookup_version="$version"
+	[[ "$strip_suffix" == "true" ]] && lookup_version="${version%%-*}"
+	local variant_version=""
+	if [[ "$grouped_ver" == "true" && "$lookup_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+		variant_version="$lookup_version"
+		lookup_version="${lookup_version%.*}"
+	fi
 
 	local is_beta_pkg=0
 	[[ "$pkg_name" == *"beta"* ]] && is_beta_pkg=1
@@ -359,20 +581,18 @@ get_apk() {
 	fi
 
 	local version_href=""
-	local first_candidate_href=""
-	local first_candidate_html=""
-	local first_candidate_ver=""
+	local first_candidate_href="" first_candidate_html="" first_candidate_ver=""
 
 	if [[ ${#example_urls[@]} -gt 0 && ${#version_candidates[@]} -gt 0 ]]; then
-		local cand_ver example_url test_href slug_ver target_ver
+		local cand_ver cand_lookup example_url test_href
 		for cand_ver in "${version_candidates[@]}"; do
+			cand_lookup="$cand_ver"
+			[[ "$strip_suffix" == "true" ]] && cand_lookup="${cand_ver%%-*}"
+			if [[ "$grouped_ver" == "true" && "$cand_lookup" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+				cand_lookup="${cand_lookup%.*}"
+			fi
 			for example_url in "${example_urls[@]}"; do
-				test_href="${example_url#$base_url}"
-				slug_ver=$(echo "$test_href" | grep -oP '\d+(-\d+)+' | tail -1)
-				target_ver=$(echo "$cand_ver" | tr '.' '-' | grep -oP '\d+(-\d+)+')
-				if [[ -n "$slug_ver" ]]; then
-					test_href="${test_href/$slug_ver/$target_ver}"
-				fi
+				test_href=$(_apkmirror_version_href "${example_url#$base_url}" "$cand_lookup") || continue
 
 				echo "$base_url$test_href"
 				if _cf_get "$base_url$test_href" && [[ "$html" != *"Page Not Found"* && "$html" != *"404 Whoops"* && ( "$html" == *"variants-table"* || "$html" == *"downloadButton"* ) ]]; then
@@ -389,7 +609,6 @@ get_apk() {
 						version_href="$test_href"
 						version="$cand_ver"
 						export version
-						green_log "[+] Selected stable version: $cand_ver"
 						break 2
 					else
 						yellow_log "[!] Version $cand_ver is a beta on APKMirror. Checking previous compatible version..."
@@ -412,15 +631,15 @@ get_apk() {
 	if [[ -z "$version_href" ]]; then
 		_cf_get "$list_url" || return 1
 
-		if [[ "$pkg_name" == *"beta"* ]]; then
-			version_href=$(echo "$html" | $pup '#primary h5.appRowTitle a.fontBlack json{}' | \
-				jq -r '.[] | select(.text | test("(?i)alpha") | not) | .href' | head -1)
+		local rows_json
+		rows_json=$(_apkmirror_rows_json "$html")
+		if [[ "$is_beta_pkg" -eq 1 ]]; then
+			version_href=$(jq -r 'first(.[] | select(.text | test("(?i)alpha") | not) | .href) // empty' <<< "$rows_json")
 		else
-			version_href=$(echo "$html" | $pup '#primary h5.appRowTitle a.fontBlack json{}' | \
-				jq -r '.[] | select(.text | test("(?i)beta|alpha") | not) | .href' | head -1)
+			version_href=$(jq -r 'first(.[] | select(.text | test("(?i)beta|alpha") | not) | .href) // empty' <<< "$rows_json")
 		fi
 		[[ -z "$version_href" ]] && \
-			version_href=$(echo "$html" | $pup '#primary h5.appRowTitle a.fontBlack attr{href}' | head -1)
+			version_href=$(jq -r 'first(.[].href) // empty' <<< "$rows_json")
 
 		if [[ -z "$version_href" ]]; then
 			red_log "[-] Could not find release on APKMirror"
@@ -428,34 +647,35 @@ get_apk() {
 		fi
 
 		if [[ -n "$version" ]]; then
-			local slug_ver
-			slug_ver=$(echo "$version_href" | grep -oP '\d+(-\d+)+' | tail -1)
-			local target_ver
-			target_ver=$(echo "$version" | tr '.' '-' | grep -oP '\d+(-\d+)+')
-			if [[ -n "$slug_ver" ]]; then
-				version_href="${version_href/$slug_ver/$target_ver}"
-			fi
+			version_href=$(_apkmirror_version_href "$version_href" "$lookup_version") || version_href=""
 		fi
 
-		echo "$base_url$version_href"
-
-		_cf_get "$base_url$version_href" || return 1
+		if [[ -n "$version_href" ]]; then
+			echo "$base_url$version_href"
+			_cf_get "$base_url$version_href" || version_href=""
+		fi
 	fi
 
-	if [[ "$html" == *"Page Not Found"* ]] || [[ "$html" == *"404 Whoops"* ]]; then
+	if [[ -z "$version_href" || "$html" == *"Page Not Found"* || "$html" == *"404 Whoops"* ]]; then
 		yellow_log "[!] Version page not found, searching uploads pages..."
-		local target_ver_dot="$version"
+		local target_ver_dot="$lookup_version"
 		local near_version_href="" near_version_value=""
 		version_href=""
 		for page_num in $(seq 1 10); do
 			local page_url="$list_url"
 			if [[ $page_num -gt 1 ]]; then
-				page_url="${list_url%%\?*}/page/$page_num/?${list_url#*\?}"
+				local list_path="${list_url%%\?*}"
+				page_url="${list_path%/}/page/$page_num/?${list_url#*\?}"
 			fi
 			_cf_get "$page_url" || return 1
+			local page_rows_json
+			page_rows_json=$(_apkmirror_rows_json "$html")
 			if [[ -n "$target_ver_dot" ]]; then
-				version_href=$(echo "$html" | $pup '#primary h5.appRowTitle a.fontBlack json{}' | \
-					jq -r --arg v "$target_ver_dot" '.[] | select(.text | contains($v)) | .href' | head -1)
+				version_href=$(jq -r --arg v "$target_ver_dot" '
+					first(.[] | select(.text | split($v) as $parts |
+						any(range(0; ($parts | length) - 1); . as $i |
+							($parts[$i] | test("[0-9.]$") | not) and
+							($parts[$i + 1] | test("^[0-9.]") | not))) | .href) // empty' <<< "$page_rows_json")
 				if [[ -z "$version_href" && "$allow_near_version" == "1" ]]; then
 					local release_text release_href release_version
 					while IFS=$'\t' read -r release_text release_href; do
@@ -467,12 +687,10 @@ get_apk() {
 								near_version_href="$release_href"
 							fi
 						fi
-					done < <(echo "$html" | $pup '#primary h5.appRowTitle a.fontBlack json{}' | \
-						jq -r '.[] | select(.text | test("(?i)beta|alpha") | not) | [.text, .href] | @tsv')
+					done < <(jq -r '.[] | select(.text | test("(?i)beta|alpha") | not) | [.text, .href] | @tsv' <<< "$page_rows_json")
 				fi
 			else
-				version_href=$(echo "$html" | $pup '#primary h5.appRowTitle a.fontBlack json{}' | \
-					jq -r '.[] | select(.text | test("(?i)beta|alpha") | not) | .href' | head -1)
+				version_href=$(jq -r 'first(.[] | select(.text | test("(?i)beta|alpha") | not) | .href) // empty' <<< "$page_rows_json")
 			fi
 			[[ -n "$version_href" ]] && break
 		done
@@ -483,7 +701,7 @@ get_apk() {
 			yellow_log "[!] Exact version $target_ver_dot unavailable; using nearest lower version $version"
 		fi
 		if [[ -z "$version_href" ]]; then
-			red_log "[-] Could not find version on APKMirror"
+			red_log "[-] Could not find APKMirror release for $pkg_name (selected version: ${version:-latest})"
 			return 1
 		fi
 		echo "$base_url$version_href"
@@ -510,12 +728,13 @@ get_apk() {
 	for try_type in "${type_attempts[@]}"; do
 		local filtered_rows
 		filtered_rows=$(echo "$rows" | grep -iP "apkm-badge[^>]*>\s*$try_type\s*<")
+		[[ -n "$variant_version" ]] && filtered_rows=$(grep -F -- "-${variant_version//./-}-" <<< "$filtered_rows")
 		[[ -n "$minver" ]] && filtered_rows=$(echo "$filtered_rows" | grep -i "$minver")
 
 		if [[ -n "$arch" ]]; then
 			local arch_filtered
 			arch_filtered=$(echo "$filtered_rows" | grep -i "$arch")
-			if [[ -z "$arch_filtered" ]]; then
+			if [[ -z "$arch_filtered" && -z "$version_codes" ]]; then
 				if [[ "$arch" == "arm64-v8a" ]]; then
 					arch_filtered=$(echo "$filtered_rows" | grep -i "universal")
 					[[ -n "$arch_filtered" ]] && yellow_log "[!] Arch fallback: arm64-v8a not found, using universal"
@@ -525,6 +744,11 @@ get_apk() {
 				fi
 			fi
 			filtered_rows="$arch_filtered"
+		fi
+
+		# Match a complete version code in the variant row, not a partial number.
+		if [[ -n "$version_codes" ]]; then
+			filtered_rows=$(grep -E "(^|[^0-9])($version_codes)([^0-9]|$)" <<< "$filtered_rows")
 		fi
 
 		if [[ -n "$dpi" ]]; then
@@ -550,7 +774,7 @@ get_apk() {
 	if [[ -z "$variant_href" ]]; then
 		local direct_apk_href
 		direct_apk_href=$(echo "$html" | $pup 'a.downloadButton attr{href}' | grep 'forcebaseapk' | head -1)
-		if [[ -n "$direct_apk_href" && -z "$arch" && -z "$dpi" && -z "$minver" ]]; then
+		if [[ -n "$direct_apk_href" && -z "$arch" && -z "$dpi" && -z "$minver" && -z "$variant_version" && -z "$version_codes" ]]; then
 			matched_type="APK"
 			variant_page_loaded=true
 			[[ "$type_badge" != "APK" ]] && yellow_log "[!] Type fallback: $type_badge -> APK"
@@ -592,75 +816,56 @@ get_apk() {
 	fi
 	dl_btn_href=$(echo "$dl_btn_href" | sed 's/&amp;/\&/g')
 
-	local dl_url=""
-	local dl_success=false
+	_cf_get "$base_url$dl_btn_href" || return 1
 
-	for dl_attempt in 1 2 3; do
-		if [[ $dl_attempt -gt 1 ]]; then
-			yellow_log "[!] Download attempt $dl_attempt/3: Refreshing download token..."
-			sleep 3
+	local final_href dl_url
+	final_href=$(echo "$html" | $pup 'a#download-link attr{href}' | head -1)
+	[[ -z "$final_href" ]] && \
+		final_href=$(echo "$html" | grep -oP 'id="download-link"[^>]*href="\K[^"]+' | head -1)
+
+	if [[ -z "$final_href" ]]; then
+		red_log "[-] Could not find final download link"
+		return 1
+	fi
+	final_href=$(echo "$final_href" | sed 's/&amp;/\&/g')
+	[[ "$final_href" == http* ]] && dl_url="$final_href" || dl_url="$base_url$final_href"
+	echo "$dl_url"
+
+	local dl_ok=0 attempt
+	for attempt in 1 2 3; do
+		local cookie_args=()
+		[[ -n "${FS_COOKIES:-}" ]] && cookie_args=(--header "Cookie: $FS_COOKIES")
+		rm -f "./download/$base_apk"
+		wget -nv -O "./download/$base_apk" \
+			--header="User-Agent: $user_agent" \
+			--header="Accept: */*" \
+			--referer="$base_url$dl_btn_href" \
+			"${cookie_args[@]}" \
+			--timeout=120 \
+			"$dl_url"
+
+		if _is_archive "./download/$base_apk"; then
+			dl_ok=1
+			break
 		fi
 
-		_cf_get "$base_url$dl_btn_href" || continue
-
-		local final_href
+		yellow_log "[!] Download attempt $attempt/3 returned invalid content (Cloudflare), refreshing session"
+		rm -f "./download/$base_apk"
+		_cf_get "$base_url$dl_btn_href" || return 1
 		final_href=$(echo "$html" | $pup 'a#download-link attr{href}' | head -1)
 		[[ -z "$final_href" ]] && \
 			final_href=$(echo "$html" | grep -oP 'id="download-link"[^>]*href="\K[^"]+' | head -1)
-
 		if [[ -z "$final_href" ]]; then
-			yellow_log "[-] Could not find final download link on attempt $dl_attempt"
-			continue
+			red_log "[-] Could not find final download link"
+			return 1
 		fi
 		final_href=$(echo "$final_href" | sed 's/&amp;/\&/g')
-
-		if [[ "$final_href" == http* ]]; then
-			dl_url="$final_href"
-		else
-			dl_url="$base_url$final_href"
-		fi
-
-		echo "$dl_url"
-		local cookie_args=()
-		[[ -n "$FS_COOKIES" ]] && cookie_args=(--header "Cookie: $FS_COOKIES")
-
-		# Attempt 1: curl with complete browser headers
-		curl -fsSL \
-			-A "$user_agent" \
-			-e "$base_url$dl_btn_href" \
-			"${cookie_args[@]}" \
-			-H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8" \
-			-H "Accept-Language: en-US,en;q=0.9" \
-			-H "Sec-Fetch-Dest: document" \
-			-H "Sec-Fetch-Mode: navigate" \
-			-H "Sec-Fetch-Site: same-origin" \
-			-H "Upgrade-Insecure-Requests: 1" \
-			--connect-timeout 30 \
-			--max-time 300 \
-			-o "./download/$base_apk" \
-			"$dl_url" || rm -f "./download/$base_apk"
-
-		# Attempt 2: fallback to wget if curl failed or produced empty file
-		if [[ ! -s "./download/$base_apk" ]]; then
-			rm -f "./download/$base_apk"
-			wget -nv -O "./download/$base_apk" \
-				--header="User-Agent: $user_agent" \
-				--referer="$base_url$dl_btn_href" \
-				"${cookie_args[@]}" \
-				--timeout=120 \
-				"$dl_url" || rm -f "./download/$base_apk"
-		fi
-
-		if [[ -s "./download/$base_apk" ]]; then
-			dl_success=true
-			break
-		fi
+		[[ "$final_href" == http* ]] && dl_url="$final_href" || dl_url="$base_url$final_href"
 	done
 
-	if [[ "$dl_success" == true ]]; then
+	if [[ "$dl_ok" -eq 1 ]]; then
 		green_log "[+] Successfully downloaded $apk_name"
 	else
-		rm -f "./download/$base_apk"
 		red_log "[-] Failed to download $apk_name"
 		return 1
 	fi
@@ -675,6 +880,7 @@ get_apk() {
 	fi
 }
 
+# The optional fourth argument is the version already selected by get_apk.
 get_apkpure() {
 	local pkg_name=$1 apk_name=$2 pkg_type=${3:-apk}
 	local html=""
@@ -688,9 +894,15 @@ get_apkpure() {
 		return 1
 	fi
 
-	detect_version "$pkg_name"
-	version=$(printf '%s\n' "$version" "$prefer_version" | sort -V | tail -n1)
-	unset prefer_version
+	if [[ $# -ge 4 ]]; then
+		version=$4
+	else
+		detect_version "$pkg_name"
+		if [[ -n "${prefer_version:-}" ]]; then
+			version=$(printf '%s\n' "$version" "$prefer_version" | sort -V | tail -n1)
+			unset prefer_version
+		fi
+	fi
 	export version
 
 	if [[ "$pkg_type" == "bundle" ]] || [[ "$pkg_type" == "bundle_extract" ]]; then
@@ -727,16 +939,37 @@ get_apkpure() {
 	fi
 	echo "$download_url"
 
-	local cookie_args=()
-	[[ -n "$FS_COOKIES" ]] && cookie_args=(--header "Cookie: $FS_COOKIES")
-	wget -nv -O "./download/$base_apk" \
-		--header="User-Agent: $user_agent" \
-		--referer="$dl_page_url" \
-		"${cookie_args[@]}" \
-		--timeout=120 \
-		"$download_url"
+	local dl_ok=0 attempt
+	for attempt in 1 2 3; do
+		local cookie_args=()
+		[[ -n "${FS_COOKIES:-}" ]] && cookie_args=(--header "Cookie: $FS_COOKIES")
+		rm -f "./download/$base_apk"
+		wget -nv -O "./download/$base_apk" \
+			--header="User-Agent: $user_agent" \
+			--header="Accept: */*" \
+			--referer="$dl_page_url" \
+			"${cookie_args[@]}" \
+			--timeout=120 \
+			"$download_url"
 
-	if [[ -f "./download/$base_apk" ]]; then
+		if _is_archive "./download/$base_apk"; then
+			dl_ok=1
+			break
+		fi
+
+		yellow_log "[!] Download attempt $attempt/3 returned invalid content (Cloudflare), refreshing session"
+		rm -f "./download/$base_apk"
+		_cf_get "$dl_page_url" || return 1
+		download_url=$(echo "$html" | $pup 'a#download_link attr{href}' | head -1)
+		[[ -z "$download_url" ]] && \
+			download_url=$(echo "$html" | grep -oP '<a[^>]+id="download_link"[^>]+href="\Khttps://[^"]+' | head -1)
+		if [[ -z "$download_url" ]]; then
+			red_log "[-] Could not find download link on APKPure"
+			return 1
+		fi
+	done
+
+	if [[ "$dl_ok" -eq 1 ]]; then
 		green_log "[+] Successfully downloaded $apk_name"
 	else
 		red_log "[-] Failed to download $apk_name"
@@ -819,19 +1052,17 @@ get_apk_chplay() {
 }
 
 # Download files from Telegram channel/group
-# Required secret in github setting TDL_BACKUP base64 backup file from https://docs.iyear.me/tdl/more/cli/tdl_backup/
-# You must login your telegram (recommend use clone account) before backup https://docs.iyear.me/tdl/getting-started/quick-start/#login
 telegram_dl() {
 	local chat_id="$1" num_posts="$2" file_pattern="$3" out_name="$4"
 
 	if [[ ! -f "./tdl" ]]; then
 		green_log "[+] Downloading tdl from iyear"
 		local auth_header=()
-		[[ -n "$GITHUB_TOKEN" ]] && auth_header=(--header "Authorization: Bearer $GITHUB_TOKEN")
+		[[ -n "${GITHUB_TOKEN:-}" ]] && auth_header=(--header "Authorization: Bearer $GITHUB_TOKEN")
 		local tdl_url
 		tdl_url=$(wget -qO- "${auth_header[@]}" --header "User-Agent: apk-forge" "https://api.github.com/repos/iyear/tdl/releases/latest" \
 			| jq -r '.assets[] | select(.name | test("Linux_64bit\\.tar\\.gz$")) | .browser_download_url')
-		wget -nv -O ./tdl.tar.gz "$tdl_url"
+		wget -q -O ./tdl.tar.gz "$tdl_url"
 		if [[ ! -f "./tdl.tar.gz" ]]; then
 			red_log "[-] Failed to download tdl"
 			return 1
@@ -878,95 +1109,167 @@ telegram_dl() {
 
 #################################################
 
-# Patching apps with CLI:
-patch() {
-	local in_apk=$1
-	local opt_name=$2
-	local out_name=${3:-"$1-$2"}
-	green_log "[+] Patching $in_apk -> $out_name.apk:"
-	if [ -f "./download/$in_apk.apk" ]; then
-		echo "Patching with Morphe"
-		unset CI GITHUB_ACTION GITHUB_ACTIONS GITHUB_ACTOR GITHUB_ENV GITHUB_EVENT_NAME GITHUB_EVENT_PATH GITHUB_HEAD_REF GITHUB_JOB GITHUB_REF GITHUB_REPOSITORY GITHUB_RUN_ID GITHUB_RUN_NUMBER GITHUB_SHA GITHUB_WORKFLOW GITHUB_WORKSPACE RUN_ID RUN_NUMBER
-		local mpp_args=""
+morphe_auto_exclude() {
+	local prefix="$1"
+	shift
+	local bundles=("$@")
+	local key="$prefix|${bundles[*]}"
+	local name pkgs p bundle catalog records family_pkgs=" "
+
+	if [ "${_MORPHE_AUTO_KEY:-}" != "$key" ]; then
+		local list_args=()
+		for bundle in "${bundles[@]}"; do
+			list_args+=("--patches=$bundle")
+		done
+		catalog=$(java -jar morphe-desktop-*.jar list-patches --with-packages "${list_args[@]}" 2> /dev/null)
+		if [ -z "$catalog" ]; then
+			red_log "[-] Cannot read the Morphe patch list" >&2
+			return 1
+		fi
+		records=$(printf '%s\n' "$catalog" | awk '
+			function flush() { if (name != "") print name "\t" pkgs; name = ""; pkgs = "" }
+			/^(INFO: )?Index: / { flush(); next }
+			/^(INFO: )?Name: / { sub(/^(INFO: )?Name: /, ""); name = $0; next }
+			/^[[:space:]]*Package name: / {
+				p = $0
+				sub(/^[[:space:]]*Package name: /, "", p)
+				sub(/[[:space:]]+$/, "", p)
+				pkgs = (pkgs == "" ? p : pkgs "," p)
+				next
+			}
+			END { flush() }
+		')
+		local -a pkgs_list
+		while IFS=$'\t' read -r name pkgs; do
+			[ -z "$name" ] && continue
+			case "$name" in "$prefix"*) ;; *) continue ;; esac
+			IFS=',' read -r -a pkgs_list <<< "$pkgs"
+			for p in "${pkgs_list[@]}"; do
+				case "$family_pkgs" in
+					*" $p "*) ;;
+					*) family_pkgs+="$p " ;;
+				esac
+			done
+		done <<< "$records"
+		_MORPHE_AUTO_ARGS=""
+		while IFS=$'\t' read -r name pkgs; do
+			[ -z "$name" ] && continue
+			case "$name" in "$prefix"*) continue ;; esac
+			[[ "$pkgs" == *,* ]] && continue
+			case "$family_pkgs" in
+				*" $pkgs "*) _MORPHE_AUTO_ARGS+=" -d \"$name\"" ;;
+			esac
+		done <<< "$records"
+		_MORPHE_AUTO_KEY="$key"
+	fi
+	printf '%s' "$_MORPHE_AUTO_ARGS"
+}
+
+morphe_patch() {
+	local app="$1" options_key="$2" mode="$3" abi="${4:-}" out_name="${5:-}"
+	local mpp_args="" mpp_file out
+	local split_args="" force_flag=" --force" continue_flag=" --continue-on-error" auto_args=""
+	local bundles=() log_tmp rc
+
+	[[ "${MORPHE_STRICT:-0}" == "1" ]] && continue_flag=""
+	[[ "${no_force:-0}" == "1" ]] && force_flag=""
+
+	if [ -n "$abi" ]; then
+		split_args=" --striplibs $abi"
+		out="./release/${out_name:-$app-$abi$patch_suffix-$options_key}.apk"
+		continue_flag=""
+	else
+		out="./release/${out_name:-$app$patch_suffix-$options_key}.apk"
+	fi
+
+	if [ "$mode" = "multi" ]; then
 		for mpp_file in *.mpp; do
 			[ -f "$mpp_file" ] || continue
-			mpp_args="$mpp_args -p \"$mpp_file\""
+			mpp_args+=" -p \"$mpp_file\""
+			bundles+=("$mpp_file")
 		done
-		if [ -z "$mpp_args" ]; then
-			red_log "[-] Error: No patch file (*.mpp) found in workspace!"
-			exit 1
-		fi
-		if ! ls morphe-desktop-*.jar 1>/dev/null 2>&1; then
-			red_log "[-] Error: Morphe CLI jar (morphe-desktop-*.jar) not found in workspace!"
-			exit 1
-		fi
-		local force_flag="--force"
-		[[ "$no_force" == "1" ]] && force_flag=""
-		local log_tmp
-		log_tmp=$(mktemp)
-		eval java -Xmx4g -jar morphe-desktop-*.jar patch $mpp_args --options-file ./src/options/$opt_name.json --out=./release/$out_name.apk$excludePatches$includePatches --keystore=./src/keystore/morphe.keystore $force_flag --continue-on-error ./download/$in_apk.apk 2>&1 | tee "$log_tmp"
-		if grep -q "Applying 0 patches" "$log_tmp"; then
-			red_log "[-] Error: Morphe applied 0 patches to $in_apk! The input APK might be the wrong package or incompatible."
-			rm -f "$log_tmp" "./release/$out_name.apk"
-			exit 1
-		fi
-		rm -f "$log_tmp"
-		unset version
-		unset lock_version
-		unset no_force
-		unset excludePatches
-		unset includePatches
-		if [ ! -s "./release/$out_name.apk" ]; then
-			red_log "[-] Failed to patch $out_name.apk"
-			exit 1
-		fi
 	else
+		mpp_file=$(ls ./*.mpp 2> /dev/null | head -n1)
+		if [ -n "$mpp_file" ] && [ -f "$mpp_file" ]; then
+			mpp_args=" -p \"$mpp_file\""
+			bundles+=("$mpp_file")
+		fi
+	fi
+
+	if [ -z "$mpp_args" ]; then
+		red_log "[-] Error: No patch file (*.mpp) found in workspace!"
+		return 1
+	fi
+	if ! ls morphe-desktop-*.jar 1>/dev/null 2>&1; then
+		red_log "[-] Error: Morphe CLI jar (morphe-desktop-*.jar) not found in workspace!"
+		return 1
+	fi
+
+	if [ -n "${keepPrefix:-}" ]; then
+		auto_args=$(morphe_auto_exclude "$keepPrefix" "${bundles[@]}") || return 1
+	fi
+
+	log_tmp=$(mktemp)
+	set -o pipefail
+	eval java -Xmx4g -jar morphe-desktop-*.jar patch$mpp_args$excludePatches$includePatches$exclusivePatches$auto_args --options-file ./src/options/$options_key.json$split_args --keystore=./src/keystore/morphe.keystore$force_flag$continue_flag --out="$out" ./download/$app.apk 2>&1 | tee "$log_tmp"
+	rc=$?
+	set +o pipefail
+
+	if grep -q "Applying 0 patches" "$log_tmp"; then
+		red_log "[-] Error: Morphe applied 0 patches to $app! The input APK might be incompatible."
+		rm -f "$log_tmp" "$out"
+		return 1
+	fi
+	rm -f "$log_tmp"
+
+	if [ "$rc" -ne 0 ] || [ ! -s "$out" ]; then
+		rm -f "$out"
+		return 1
+	fi
+	return 0
+}
+
+patch_with_mode() {
+	local in_apk=$1 opt_name=$2 mode=$3 out_name=${4:-}
+	green_log "[+] Patching $in_apk -> ${out_name:-$in_apk$patch_suffix-$opt_name}.apk:"
+	if [ ! -f "./download/$in_apk.apk" ]; then
 		red_log "[-] Not found $in_apk.apk"
 		exit 1
 	fi
+
+	local patch_type
+	patch_type=$(patch_format)
+	if [ -z "$patch_type" ]; then
+		red_log "[-] No patch bundle found (*.mpp)"
+		exit 1
+	fi
+
+	echo "Patching with $patch_type"
+	unset CI GITHUB_ACTION GITHUB_ACTIONS GITHUB_ACTOR GITHUB_ENV GITHUB_EVENT_NAME GITHUB_EVENT_PATH GITHUB_HEAD_REF GITHUB_JOB GITHUB_REF GITHUB_REPOSITORY GITHUB_RUN_ID GITHUB_RUN_NUMBER GITHUB_SHA GITHUB_WORKFLOW GITHUB_WORKSPACE RUN_ID RUN_NUMBER
+	morphe_patch "$in_apk" "$opt_name" "$mode" "" "$out_name" || { red_log "[-] Morphe patch failed: $in_apk"; exit 1; }
+	unset version
+	unset lock_version
+	unset no_force
+	unset excludePatches
+	unset includePatches
+	unset keepPrefix
+	unset exclusivePatches
+	detected_versions=()
+}
+
+patch() {
+	patch_with_mode "$1" "$2" single "${3:-}"
 }
 
 patch_multi() {
-	local in_apk=$1
-	local opt_name=$2
-	local out_name=${3:-"$1-$2"}
-	green_log "[+] Patching $in_apk -> $out_name.apk:"
-	if [ -f "./download/$in_apk.apk" ]; then
-		echo "Patching with Morphe"
-		local mpp_args=""
-		for mpp_file in *.mpp; do
-			[ -f "$mpp_file" ] || continue
-			mpp_args="$mpp_args -p \"$mpp_file\"$excludePatches$includePatches"
-		done
-		local log_tmp
-		log_tmp=$(mktemp)
-		eval java -Xmx4g -jar morphe-desktop-*.jar patch $mpp_args --options-file ./src/options/$opt_name.json --out=./release/$out_name.apk --keystore=./src/keystore/morphe.keystore --force --continue-on-error ./download/$in_apk.apk 2>&1 | tee "$log_tmp"
-		if grep -q "Applying 0 patches" "$log_tmp"; then
-			red_log "[-] Error: Morphe applied 0 patches to $in_apk! The input APK might be the wrong package or incompatible."
-			rm -f "$log_tmp" "./release/$out_name.apk"
-			exit 1
-		fi
-		rm -f "$log_tmp"
-  		unset version
-		unset lock_version
-		unset excludePatches
-		unset includePatches
-		if [ ! -s "./release/$out_name.apk" ]; then
-			red_log "[-] Failed to patch $out_name.apk"
-			exit 1
-		fi
-	else
-		red_log "[-] Not found $in_apk.apk"
-		exit 1
-	fi
+	patch_with_mode "$1" "$2" multi "${3:-}"
 }
-
 
 lspatch() {
 	local in_apk=$1
 	local mod_input=$2
 	local out_name=$3
-	local extra_flags=$4
+	local extra_flags=${4:-}
 	green_log "[+] Patching $in_apk -> $out_name.apk:"
 	if [ -f "./download/$in_apk.apk" ]; then
 		local module
@@ -980,10 +1283,11 @@ lspatch() {
 			red_log "[-] Module not found: $mod_input"
 			return 1
 		fi
-		java -jar lspatch-*-release.jar ./download/$in_apk.apk -k ./src/keystore/lspatch-signing.p12 "morphe" "fiorenmas" "morphe" $extra_flags -m "$module" -o ./release/
+		java -jar lspatch-*-release.jar ./download/$in_apk.apk -k ./src/keystore/lspatch-signing.p12 "morphe" "fiorenmas" "morphe" $extra_flags -m "$module" -o ./release/ || exit 1
 		mv ./release/$in_apk-*-lspatched.apk ./release/$out_name.apk
 		unset version
 		unset lock_version
+		detected_versions=()
 	else
 		red_log "[-] Not found $in_apk.apk"
 		exit 1
@@ -1004,45 +1308,47 @@ npatch() {
 			red_log "[-] Module not found: $2"
 			return 1
 		fi
-		java -jar jar*.jar ./download/$1.apk -k ./src/keystore/fiorenmas.ks "fiorenmas" "morphe" "fiorenmas" $4 -m "$module" -o ./release/
+		java -jar jar*.jar ./download/$1.apk -k ./src/keystore/fiorenmas.ks "fiorenmas" "morphe" "fiorenmas" ${4:-} -m "$module" -o ./release/ || exit 1
 		mv ./release/$1-*-npatched.apk ./release/$1-$3.apk
 		unset version
 		unset lock_version
+		detected_versions=()
 	else
 		red_log "[-] Not found $1.apk"
 		exit 1
 	fi
 }
+
 #################################################
 
 split_editor() {
-    if [[ -z "$3" || -z "$4" ]]; then
-        green_log "[+] Merge splits apk to standalone apk"
-        java -jar $APKEditor m -i "./download/$1" -o "./download/$1.apk" > /dev/null 2>&1
-        return 0
-    fi
-    IFS=' ' read -r -a include_files <<< "$4"
-    mkdir -p "./download/$2"
-    for file in "./download/$1"/*.apk; do
-        filename=$(basename "$file")
-        basename_no_ext="${filename%.apk}"
-        if [[ "$filename" == "base.apk" ]]; then
-            cp -f "$file" "./download/$2/" > /dev/null 2>&1
-            continue
-        fi
-        if [[ "$3" == "include" ]]; then
-            if [[ " ${include_files[*]} " =~ " ${basename_no_ext} " ]]; then
-                cp -f "$file" "./download/$2/" > /dev/null 2>&1
-            fi
-        elif [[ "$3" == "exclude" ]]; then
-            if [[ ! " ${include_files[*]} " =~ " ${basename_no_ext} " ]]; then
-                cp -f "$file" "./download/$2/" > /dev/null 2>&1
-            fi
-        fi
-    done
+	if [[ -z "${3:-}" || -z "${4:-}" ]]; then
+		green_log "[+] Merge splits apk to standalone apk"
+		java -jar $APKEditor m -i "./download/$1" -o "./download/$1.apk" > /dev/null 2>&1
+		return 0
+	fi
+	IFS=' ' read -r -a include_files <<< "$4"
+	mkdir -p "./download/$2"
+	for file in "./download/$1"/*.apk; do
+		filename=$(basename "$file")
+		basename_no_ext="${filename%.apk}"
+		if [[ "$filename" == "base.apk" ]]; then
+			cp -f "$file" "./download/$2/" > /dev/null 2>&1
+			continue
+		fi
+		if [[ "$3" == "include" ]]; then
+			if [[ " ${include_files[*]} " =~ " ${basename_no_ext} " ]]; then
+				cp -f "$file" "./download/$2/" > /dev/null 2>&1
+			fi
+		elif [[ "$3" == "exclude" ]]; then
+			if [[ ! " ${include_files[*]} " =~ " ${basename_no_ext} " ]]; then
+				cp -f "$file" "./download/$2/" > /dev/null 2>&1
+			fi
+		fi
+	done
 
-    green_log "[+] Merge splits apk to standalone apk"
-    java -jar $APKEditor m -i ./download/$2 -o ./download/$2.apk > /dev/null 2>&1
+	green_log "[+] Merge splits apk to standalone apk"
+	java -jar $APKEditor m -i ./download/$2 -o ./download/$2.apk > /dev/null 2>&1
 }
 
 #################################################
@@ -1059,20 +1365,14 @@ apk_editor() {
 	(cd "$dir" && zip -qr "../$apk-$keep.apk" .)
 }
 
-# Split architectures using Morphe cli
+# Split architectures using Morphe CLI
 split_arch() {
-	green_log "[+] Splitting $1 to ${archs[i]}:"
-	if [ -f "./download/$1.apk" ]; then
-		eval java -Xmx4g -jar morphe-desktop-*.jar patch \
-		-p *.mpp $excludePatches$includePatches --options-file ./src/options/$2.json \
-		--striplibs ${archs[i]} \
-		--keystore=./src/keystore/morphe.keystore --force \
-		--out=./release/$1-${archs[i]}-$2.apk \
-		./download/$1.apk
-	else
+	if [ ! -f "./download/$1.apk" ]; then
 		red_log "[-] Not found $1.apk"
 		exit 1
 	fi
+	green_log "[+] Splitting $1 to ${archs[i]}:"
+	morphe_patch "$1" "$2" single "${archs[i]}" || { red_log "[-] Morphe split failed: $1"; exit 1; }
 }
 
 #################################################
