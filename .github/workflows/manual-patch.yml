@@ -2,6 +2,7 @@ name: 1. Manual Patch
 permissions: write-all
 env:
   repository: ${{ github.repository }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 on:
   workflow_dispatch:
@@ -28,246 +29,56 @@ on:
   workflow_call:
     inputs:
       org:
-        required: true
         type: string
+        required: false
+        default: ''
+      orgs:
+        description: JSON array of scheduled provider choices
+        type: string
+        required: false
+        default: '[]'
 
 jobs:
-  patch_morphe:
-    name: Patch Morphe (YouTube & Music)
-    if: ${{ github.event.inputs.org == 'Morphe' || github.event.inputs.org == 'All' || inputs.org == 'Morphe' || inputs.org == 'All' }}
+  plan:
+    name: Plan patch jobs
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_jobs: ${{ steps.plan.outputs.has_jobs }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+      - name: Plan isolated build targets (maximum 254 jobs)
+        id: plan
+        env:
+          PATCH_ORG: ${{ inputs.org }}
+          PATCH_ORGS: ${{ inputs.orgs }}
+        run: sh src/etc/patch-matrix.sh
+
+  patch:
+    name: Patch ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.has_jobs == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        run: [1, 2]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
+      - name: Prepare patch tools and download services
         uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-morphe
+        with:
+          install_usque: 'false'
+      - name: Check GitHub connectivity
+        id: check-gh
         run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-morphe.outputs.internet_error == '0'
-        run: bash src/build/morphe.sh ${{ matrix.run }}
-      - name: Releasing APK files
-        if: steps.check-gh-morphe.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_brave:
-    name: Patch Brave Browser & Beta
-    if: ${{ github.event.inputs.org == 'Brave' || github.event.inputs.org == 'All' || inputs.org == 'Brave' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [1, 2]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-brave
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-brave.outputs.internet_error == '0'
-        run: bash src/build/brave.sh ${{ matrix.run }}
-      - name: Releasing APK files
-        if: steps.check-gh-brave.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_hush_facebook:
-    name: Patch Facebook (Hushfacebook)
-    if: ${{ github.event.inputs.org == 'Hushfacebook' || github.event.inputs.org == 'All' || inputs.org == 'Hushfacebook' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-fb
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-fb.outputs.internet_error == '0'
-        run: bash src/build/sysadmin.sh 1
-      - name: Releasing APK files
-        if: steps.check-gh-fb.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_hush_messenger:
-    name: Patch Messenger (HushMessenger)
-    if: ${{ github.event.inputs.org == 'HushMessenger' || github.event.inputs.org == 'All' || inputs.org == 'HushMessenger' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-msg
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-msg.outputs.internet_error == '0'
-        run: bash src/build/sysadmin.sh 2
-      - name: Releasing APK files
-        if: steps.check-gh-msg.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_hush_gram:
-    name: Patch Instagram (HushGram)
-    if: ${{ github.event.inputs.org == 'HushGram' || github.event.inputs.org == 'All' || inputs.org == 'HushGram' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-gram
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-gram.outputs.internet_error == '0'
-        run: bash src/build/sysadmin.sh 3
-      - name: Releasing APK files
-        if: steps.check-gh-gram.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_hush_feed:
-    name: Patch TikTok (hushfeed)
-    if: ${{ github.event.inputs.org == 'HushFeed' || github.event.inputs.org == 'All' || inputs.org == 'HushFeed' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-feed
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-feed.outputs.internet_error == '0'
-        run: bash src/build/sysadmin.sh 4
-      - name: Releasing APK files
-        if: steps.check-gh-feed.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_hxreborn:
-    name: Patch Hxreborn (Duolingo, Proton Mail, Proton VPN)
-    if: ${{ github.event.inputs.org == 'Hxreborn' || github.event.inputs.org == 'All' || inputs.org == 'Hxreborn' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [1, 2, 3]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-hx
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-hx.outputs.internet_error == '0'
-        run: bash src/build/hxreborn.sh ${{ matrix.run }}
-      - name: Releasing APK files
-        if: steps.check-gh-hx.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_twitter:
-    name: Patch Twitter (Piko NewX)
-    if: ${{ github.event.inputs.org == 'Piko-NewX' || github.event.inputs.org == 'All' || inputs.org == 'Piko-NewX' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-tw
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-tw.outputs.internet_error == '0'
-        run: bash src/build/Piko-Newx.sh
-      - name: Releasing APK files
-        if: steps.check-gh-tw.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_pinterest:
-    name: Patch Pinterest (browzomje)
-    if: ${{ github.event.inputs.org == 'Pinterest' || github.event.inputs.org == 'All' || inputs.org == 'Pinterest' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-pin
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-pin.outputs.internet_error == '0'
-        run: bash src/build/browzomje.sh
-      - name: Releasing APK files
-        if: steps.check-gh-pin.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_google_photos:
-    name: Patch Google Photos (KazeXor)
-    if: ${{ github.event.inputs.org == 'GooglePhotos' || github.event.inputs.org == 'All' || inputs.org == 'GooglePhotos' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-gp
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-gp.outputs.internet_error == '0'
-        run: bash src/build/google-photos.sh
-      - name: Releasing APK files
-        if: steps.check-gh-gp.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_gboard:
-    name: Patch Gboard (JasonWu)
-    if: ${{ github.event.inputs.org == 'Gboard' || github.event.inputs.org == 'All' || inputs.org == 'Gboard' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-gb
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-gb.outputs.internet_error == '0'
-        run: bash src/build/gboard.sh
-      - name: Releasing APK files
-        if: steps.check-gh-gb.outputs.internet_error == '0'
-        uses: ./.github/actions/release
-
-  patch_discord:
-    name: Patch Discord (Revenge LSPatch)
-    if: ${{ github.event.inputs.org == 'Discord' || github.event.inputs.org == 'All' || inputs.org == 'Discord' || inputs.org == 'All' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6.0.2
-      - name: Preparing to patch
-        uses: ./.github/actions/preparing
-      - name: Check github connection
-        id: check-gh-dc
-        run: bash src/etc/connection.sh
-      - name: Patch apk
-        if: steps.check-gh-dc.outputs.internet_error == '0'
-        run: bash src/build/discord.sh
-      - name: Releasing APK files
-        if: steps.check-gh-dc.outputs.internet_error == '0'
+      - name: Build APKs for selected targets
+        id: patch
+        if: steps.check-gh.outputs.internet_error == '0'
+        env:
+          PATCH_TARGETS: ${{ toJSON(matrix.targets) }}
+        run: bash src/build/patch-batch.sh
+      - name: Publish successfully built APKs
+        if: ${{ !cancelled() && steps.patch.outputs.has_apks == 'true' }}
         uses: ./.github/actions/release

@@ -12,3 +12,4 @@ runs:
         bodyFile: ${{ github.workspace }}/src/etc/release-notes.md
         allowUpdates: true
         replacesArtifacts: true
+        artifactErrorsFailBuild: true
