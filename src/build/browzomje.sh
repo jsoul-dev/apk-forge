@@ -2,16 +2,27 @@
 # Pinterest build (browzomje patches)
 source ./src/build/utils.sh
 
-browzomje_dl() {
-	dl_gh "morphe-desktop" "MorpheApp" "latest" || return 1
-	dl_gh "browzomje-patches" "browzomje" "latest" || return 1
-}
+morphe_requirements "browzomje/browzomje-patches"
+get_patches_key "pinterest-browzomje"
+if ! versions=$(list_versions_morphe "com.pinterest") || [[ -z "$versions" ]]; then
+	red_log "[-] No compatible version found for com.pinterest"
+	exit 1
+fi
 
-1() {
-	browzomje_dl || exit 1
-	get_patches_key "pinterest-browzomje"
-	get_apk "com.pinterest" "pinterest" "apk" || exit 1
-	patch "pinterest" "browzomje" "pinterest-universal-browzomje"
-}
+downloaded=false
+while IFS= read -r candidate; do
+	version=$candidate
+	rm -f ./download/pinterest.{apk,apkm} || exit 1
+	if get_apk "com.pinterest" "pinterest" "apk" &&
+		verify_stock_apk ./download/pinterest.apk com.pinterest "$candidate"; then
+		downloaded=true
+		break
+	fi
+	yellow_log "[!] Pinterest $candidate unavailable or invalid; trying next compatible version"
+done < <(printf '%s\n' "$versions" | sort -rVu)
 
-1
+if [[ "$downloaded" == false ]]; then
+	red_log "[-] No compatible Pinterest APK available on APKMirror"
+	exit 1
+fi
+patch "pinterest" "browzomje" "pinterest-universal-browzomje"
