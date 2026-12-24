@@ -1,0 +1,201 @@
+[
+  {
+    "choice": "Morphe",
+    "label": "Morphe",
+    "script": "morphe.sh",
+    "targets": {
+      "1": "YouTube",
+      "2": "YouTube Music"
+    },
+    "check": {
+      "repo": "MorpheApp/morphe-patches",
+      "mode": "patch-stable",
+      "assets": [
+        "youtube-universal-morphe.apk",
+        "youtube-music-arm64-v8a-morphe.apk"
+      ]
+    }
+  },
+  {
+    "choice": "Brave",
+    "label": "Brave (dh6k)",
+    "script": "brave.sh",
+    "targets": {
+      "1": "Brave Browser Stable",
+      "2": "Brave Browser Beta"
+    },
+    "check": {
+      "repo": "dh6k/morphe-patches",
+      "mode": "patch-stable",
+      "assets": [
+        "brave-browser-stable-arm64-v8a-dh6k.apk",
+        "brave-browser-stable-armeabi-v7a-dh6k.apk",
+        "brave-browser-beta-arm64-v8a-dh6k.apk",
+        "brave-browser-beta-armeabi-v7a-dh6k.apk"
+      ]
+    }
+  },
+  {
+    "choice": "Hushfacebook",
+    "label": "Hushfacebook",
+    "script": "sysadmin.sh",
+    "batch": "stable",
+    "targets": {
+      "1": "Facebook"
+    },
+    "check": {
+      "repo": "SysAdminDoc/Hushfacebook",
+      "mode": "patch-stable",
+      "assets": [
+        "facebook-arm64-v8a-hushfacebook.apk"
+      ]
+    }
+  },
+  {
+    "choice": "HushMessenger",
+    "label": "HushMessenger",
+    "script": "sysadmin.sh",
+    "batch": "stable",
+    "targets": {
+      "2": "Messenger"
+    },
+    "check": {
+      "repo": "SysAdminDoc/HushMessenger",
+      "mode": "patch-stable",
+      "assets": [
+        "messenger-arm64-v8a-hushmessenger.apk"
+      ]
+    }
+  },
+  {
+    "choice": "HushGram",
+    "label": "HushGram",
+    "script": "sysadmin.sh",
+    "batch": "stable",
+    "targets": {
+      "3": "Instagram"
+    },
+    "check": {
+      "repo": "SysAdminDoc/HushGram",
+      "mode": "patch-stable",
+      "assets": [
+        "instagram-arm64-v8a-hushgram.apk"
+      ]
+    }
+  },
+  {
+    "choice": "HushFeed",
+    "label": "HushFeed",
+    "script": "sysadmin.sh",
+    "batch": "stable",
+    "targets": {
+      "4": "TikTok"
+    },
+    "check": {
+      "repo": "SysAdminDoc/hushfeed",
+      "mode": "patch-stable",
+      "assets": [
+        "tiktok-dual-arch-hushfeed.apk"
+      ]
+    }
+  },
+  {
+    "choice": "Hxreborn",
+    "label": "Hxreborn",
+    "script": "hxreborn.sh",
+    "targets": {
+      "1": "Duolingo",
+      "2": "Proton Mail",
+      "3": "Proton VPN"
+    },
+    "check": {
+      "repo": "hxreborn/morphe-patches",
+      "mode": "patch-stable",
+      "assets": [
+        "duolingo-universal-hxreborn.apk",
+        "protonmail-universal-hxreborn.apk",
+        "protonvpn-universal-hxreborn.apk"
+      ]
+    }
+  },
+  {
+    "choice": "Piko-NewX",
+    "label": "Piko NewX",
+    "script": "Piko-Newx.sh",
+    "batch": "stable",
+    "targets": {
+      "": "Twitter / X"
+    },
+    "check": {
+      "repo": "crimera/piko",
+      "mode": "patch-stable",
+      "assets": [
+        "twitter-universal-piko-newx.apk"
+      ]
+    }
+  },
+  {
+    "choice": "Pinterest",
+    "label": "browzomje",
+    "script": "browzomje.sh",
+    "batch": "stable",
+    "targets": {
+      "": "Pinterest"
+    },
+    "check": {
+      "repo": "browzomje/browzomje-patches",
+      "mode": "patch-stable",
+      "assets": [
+        "pinterest-universal-browzomje.apk"
+      ]
+    }
+  },
+  {
+    "choice": "GooglePhotos",
+    "label": "KazeXor",
+    "script": "google-photos.sh",
+    "batch": "stable",
+    "targets": {
+      "": "Google Photos"
+    },
+    "check": {
+      "repo": "k4z3x0r/kazexor-patches",
+      "mode": "patch-stable",
+      "assets": [
+        "google-photos-arm64-v8a-kazexor.apk"
+      ]
+    }
+  },
+  {
+    "choice": "Gboard",
+    "label": "JasonWu",
+    "script": "gboard.sh",
+    "batch": "stable",
+    "targets": {
+      "": "Gboard"
+    },
+    "check": {
+      "repo": "jasonwu1994/Gboard-patches",
+      "mode": "patch-stable",
+      "assets": [
+        "gboard-arm64-v8a-jasonwu1994.apk"
+      ]
+    }
+  },
+  {
+    "choice": "Discord",
+    "label": "Revenge LSPatch",
+    "script": "discord.sh",
+    "batch": "stable",
+    "targets": {
+      "": "Discord"
+    },
+    "check": {
+      "repo": "revenge-mod/revenge-xposed",
+      "mode": "xposed-apk",
+      "assets": [
+        "discord-universal-revenge.apk"
+      ]
+    }
+  }
+]
