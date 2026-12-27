@@ -26,6 +26,8 @@ on:
           - 'GooglePhotos'
           - 'Gboard'
           - 'Discord'
+          - 'Gemini'
+          - 'Antigravity'
   workflow_call:
     inputs:
       org:

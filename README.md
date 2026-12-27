@@ -27,7 +27,7 @@
 
 > [!IMPORTANT]
 > ### MicroG RE (GmsCore) Requirement
-> To sign in and use **YouTube**, **YouTube Music**, or **Google Photos**, you must install [MicroG RE](https://github.com/MorpheApp/MicroG-RE/releases/latest) on your device.
+> To sign in and use **YouTube**, **YouTube Music**, **Google Photos**, **Gemini**, or **Antigravity**, you must install [MicroG RE](https://github.com/MorpheApp/MicroG-RE/releases/latest) on your device.
 >
 > **Which file should you download?**
 > - **Recommended (Most modern phones)**: `microg-*-icon-arm64-v8a.apk` (~43.5 MB) &mdash; Optimized 64-bit build, under half the download size of universal.
@@ -110,6 +110,9 @@
 | **Proton Mail** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) | **All Architectures (Universal)** | Android 10+ | [Download APK](../../releases/download/all/protonmail-universal-hxreborn.apk) | Pure black AMOLED dark theme, cleaner layout. |
 | **Proton VPN** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) | **All Architectures (Universal)** | Android 8.0+ | [Download APK](../../releases/download/all/protonvpn-universal-hxreborn.apk) | AMOLED dark theme, visual cleanup. |
 | **Google Photos** | [k4z3x0r/kazexor-patches](https://github.com/k4z3x0r/kazexor-patches) | **Arm64-v8a** | Android 10+ | [Download APK](../../releases/download/all/google-photos-arm64-v8a-kazexor.apk) | Unlimited Pixel backup spoofing, AMOLED theme, hides Gemini/Google One promos, privacy & 4K upgrades. Requires MicroG. |
+| **Google (for Gemini)** | [ryuya0124/gemini-microg-patches](https://github.com/ryuya0124/gemini-microg-patches) | **Arm64-v8a** | Android 11+ | [Download APK](../../releases/download/all/google-app-arm64-v8a-ryuya0124.apk) | Companion cloned Google app required by patched Gemini. Adds MicroG login, Secure Folder support, AMOLED black, Discover toggle, Drive picker, and assistant overlay. Install alongside patched Gemini and MicroG. |
+| **Gemini** | [ryuya0124/gemini-microg-patches](https://github.com/ryuya0124/gemini-microg-patches) | **Arm64-v8a** | Android 11+ | [Download APK](../../releases/download/all/gemini-arm64-v8a-ryuya0124.apk) | Standalone cloned Gemini launcher redirected to patched Google (for Gemini). Install both APKs and MicroG in the same profile (including Samsung Secure Folder). |
+| **Antigravity** | [ryuya0124/antigravity-microg-patches](https://github.com/ryuya0124/antigravity-microg-patches) | **Arm64-v8a** | Android 13+ | [Download APK](../../releases/download/all/antigravity-arm64-v8a-ryuya0124.apk) | Cloned Antigravity with MicroG sign-in (auto-switches Morphe MicroG 8.0+ / MicroG RE 7.x), Android 13+ compatibility patch, and fast startup. Requires MicroG. |
 
 <p align="center">
   <picture>
@@ -125,7 +128,7 @@ To ensure you download the build that works best on your device:
 | Architecture | Description | Which Apps Use It? |
 |:---|:---|:---|
 | **All Architectures (Universal)** | **Recommended.** Contains byte-compatible or multi-arch binaries that run on virtually any Android device (both 32-bit and 64-bit). | YouTube, Twitter / X, Discord, Pinterest, Duolingo, Proton Mail, Proton VPN |
-| **Arm64-v8a** | Optimized for 64-bit ARM processors found in all modern smartphones (manufactured since ~2016). Smaller footprint and faster load times. | YouTube Music, Facebook, Messenger, Instagram, TikTok, Brave, Gboard, Google Photos |
+| **Arm64-v8a** | Optimized for 64-bit ARM processors found in all modern smartphones (manufactured since ~2016). Smaller footprint and faster load times. | YouTube Music, Facebook, Messenger, Instagram, TikTok, Brave, Gboard, Google Photos, Google (for Gemini), Gemini, Antigravity |
 | **Armeabi-v7a** | Legacy 32-bit ARM architecture for older smartphones and lightweight Android devices. | Brave Browser (32-bit build), Brave Beta (32-bit build) |
 
 > [!TIP]
@@ -150,7 +153,7 @@ Yes, as long as both APKs were signed with the same keystore. All Morphe-patched
 </details>
 
 <details>
-<summary><b>2. YouTube / YouTube Music / Google Photos crashes on launch or won't log in. What do I do?</b></summary>
+<summary><b>2. YouTube / YouTube Music / Google Photos / Gemini / Antigravity crashes on launch or won't log in. What do I do?</b></summary>
 <br>
 Install <a href="https://github.com/MorpheApp/MicroG-RE/releases/latest">MicroG RE</a> first, then disable battery optimization for MicroG RE in your phone's Android settings to ensure smooth background synchronization.
 </details>
@@ -180,5 +183,5 @@ This project does not host, modify, or distribute proprietary code directly with
 
 - [FiorenMas](https://github.com/FiorenMas) for the foundational workflow architecture, CI automation, and repository template that this project streamlined.
 - [Morphe](https://github.com/MorpheApp) & [ReVanced](https://github.com/ReVanced) for patch and patcher frameworks.
-- [dh6k](https://github.com/dh6k/morphe-patches), [SysAdminDoc](https://github.com/SysAdminDoc), [hxreborn](https://github.com/hxreborn/morphe-patches), [crimera](https://github.com/crimera), [browzomje](https://github.com/browzomje), [k4z3x0r](https://github.com/k4z3x0r/kazexor-patches), [jasonwu1994](https://github.com/jasonwu1994), and [revenge-mod](https://github.com/revenge-mod) for patch authoring and maintenance.
+- [dh6k](https://github.com/dh6k/morphe-patches), [SysAdminDoc](https://github.com/SysAdminDoc), [hxreborn](https://github.com/hxreborn/morphe-patches), [crimera](https://github.com/crimera), [browzomje](https://github.com/browzomje), [k4z3x0r](https://github.com/k4z3x0r/kazexor-patches), [jasonwu1994](https://github.com/jasonwu1994), [ryuya0124](https://github.com/ryuya0124), and [revenge-mod](https://github.com/revenge-mod) for patch authoring and maintenance.
 - All trademarks and brand names belong to their respective copyright holders.

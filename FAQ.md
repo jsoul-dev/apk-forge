@@ -99,6 +99,8 @@ You can explore available patch names for each target in their respective upstre
 - **Google Photos**: [k4z3x0r/kazexor-patches](https://github.com/k4z3x0r/kazexor-patches)
 - **Gboard**: [jasonwu1994/Gboard-patches](https://github.com/jasonwu1994/Gboard-patches)
 - **Discord**: [revenge-mod/revenge-xposed](https://github.com/revenge-mod/revenge-xposed)
+- **Gemini (Google + Gemini)**: [ryuya0124/gemini-microg-patches](https://github.com/ryuya0124/gemini-microg-patches)
+- **Antigravity**: [ryuya0124/antigravity-microg-patches](https://github.com/ryuya0124/antigravity-microg-patches)
 
 ---
 

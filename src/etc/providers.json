@@ -197,5 +197,38 @@
         "discord-universal-revenge.apk"
       ]
     }
+  },
+  {
+    "choice": "Gemini",
+    "label": "ryuya0124",
+    "script": "gemini.sh",
+    "targets": {
+      "1": "Google (for Gemini)",
+      "2": "Gemini"
+    },
+    "check": {
+      "repo": "ryuya0124/gemini-microg-patches",
+      "mode": "patch-stable",
+      "assets": [
+        "google-app-arm64-v8a-ryuya0124.apk",
+        "gemini-arm64-v8a-ryuya0124.apk"
+      ]
+    }
+  },
+  {
+    "choice": "Antigravity",
+    "label": "ryuya0124",
+    "script": "antigravity.sh",
+    "batch": "stable",
+    "targets": {
+      "": "Antigravity"
+    },
+    "check": {
+      "repo": "ryuya0124/antigravity-microg-patches",
+      "mode": "patch-stable",
+      "assets": [
+        "antigravity-arm64-v8a-ryuya0124.apk"
+      ]
+    }
   }
 ]

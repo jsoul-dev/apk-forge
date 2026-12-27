@@ -1211,7 +1211,7 @@ morphe_patch() {
 
 	log_tmp=$(mktemp)
 	set -o pipefail
-	eval java -Xmx4g -jar morphe-desktop-*.jar patch$mpp_args$excludePatches$includePatches$exclusivePatches$auto_args --options-file ./src/options/$options_key.json$split_args --keystore=./src/keystore/morphe.keystore$force_flag$continue_flag --out="$out" ./download/$app.apk 2>&1 | tee "$log_tmp"
+	eval java "-Xmx${MORPHE_HEAP:-4g}" -jar morphe-desktop-*.jar patch$mpp_args$excludePatches$includePatches$exclusivePatches$auto_args --options-file ./src/options/$options_key.json$split_args --keystore=./src/keystore/morphe.keystore$force_flag$continue_flag --out="$out" ./download/$app.apk 2>&1 | tee "$log_tmp"
 	rc=$?
 	set +o pipefail
 

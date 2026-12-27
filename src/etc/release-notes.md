@@ -7,7 +7,7 @@ Browse the [README.md](https://github.com/jsoul-dev/apk-forge/blob/main/README.m
 ---
 
 ### 🔑 Prerequisite: MicroG RE (GmsCore)
-Required for Google Account login and push notifications on **YouTube**, **YouTube Music**, and **Google Photos**.
+Required for Google Account login and push notifications on **YouTube**, **YouTube Music**, **Google Photos**, **Gemini**, and **Antigravity**.
 
 📥 **Latest MicroG RE Release**: [MorpheApp/MicroG-RE Releases](https://github.com/MorpheApp/MicroG-RE/releases/latest)
 
@@ -38,3 +38,5 @@ Required for Google Account login and push notifications on **YouTube**, **YouTu
 - **Google Photos**: [k4z3x0r/kazexor-patches](https://github.com/k4z3x0r/kazexor-patches/releases/latest)
 - **Gboard**: [jasonwu1994/Gboard-patches](https://github.com/jasonwu1994/Gboard-patches/releases/latest)
 - **Discord**: [revenge-mod/revenge-xposed](https://github.com/revenge-mod/revenge-xposed/releases/latest)
+- **Gemini (Google + Gemini)**: [ryuya0124/gemini-microg-patches](https://github.com/ryuya0124/gemini-microg-patches/releases/latest)
+- **Antigravity**: [ryuya0124/antigravity-microg-patches](https://github.com/ryuya0124/antigravity-microg-patches/releases/latest)

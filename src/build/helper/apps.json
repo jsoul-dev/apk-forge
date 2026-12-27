@@ -35,6 +35,15 @@
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=messenger",
 			"example_url": "https://www.apkmirror.com/apk/facebook-2/messenger/facebook-messenger-560-0-0-55-69-release/"
 		},
+		"com.google.android.apps.antigravity": {
+			"list_url": "https://www.apkmirror.com/uploads/?appcategory=google-antigravity",
+			"example_url": "https://www.apkmirror.com/apk/google-inc/google-antigravity/google-antigravity-2026-12-18-1048586977-release/"
+		},
+		"com.google.android.apps.bard": {
+			"list_url": "https://www.apkmirror.com/uploads/?appcategory=google-gemini",
+			"example_url": "https://www.apkmirror.com/apk/google-inc/google-gemini/google-gemini-1-0-411-1041356000-0-release-release/",
+			"example_url2": "https://www.apkmirror.com/apk/google-inc/google-gemini/google-gemini-1-0-1029085851-release/"
+		},
 		"com.google.android.apps.photos": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=photos",
 			"example_url": "https://www.apkmirror.com/apk/google-inc/photos/google-photos-7-99-0-1007655401-release/"
@@ -42,6 +51,10 @@
 		"com.google.android.apps.youtube.music": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=youtube-music",
 			"example_url": "https://www.apkmirror.com/apk/google-inc/youtube-music/youtube-music-9-17-51-release/"
+		},
+		"com.google.android.googlequicksearchbox": {
+			"list_url": "https://www.apkmirror.com/uploads/?appcategory=google-search",
+			"example_url": "https://www.apkmirror.com/apk/google-inc/google-search/google-app-17-84-16-release/"
 		},
 		"com.google.android.inputmethod.latin": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=gboard",
