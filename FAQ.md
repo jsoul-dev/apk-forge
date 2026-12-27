@@ -33,7 +33,7 @@
 As original ReVanced and ReVanced Extended tools evolved, key maintainers and community developers transitioned toward Morphe to build a faster, more resilient, and cleaner architecture:
 - **[Morphe Patches](https://github.com/MorpheApp/morphe-patches)**: The actively maintained patch bundle for YouTube, YouTube Music, and other core Android apps.
 - **[Morphe CLI](https://github.com/MorpheApp/morphe-cli)**: High-speed, lightweight CLI patcher engineered for modern CI/CD runners and local compilation.
-- **[MicroG RE (GmsCore)](https://github.com/MorpheApp/MicroG-RE)**: Redesigned, lightweight Google Play Services compatibility framework optimized for performance and lower battery consumption.
+- **[Morphe MicroG (GmsCore)](https://github.com/MorpheApp/MicroG-RE)**: Redesigned, lightweight Google Play Services compatibility framework (`app.morphe.android.gms` in v8.0+) optimized for performance and lower battery consumption.
 
 **APK Forge** uses the Morphe ecosystem alongside LSPatch as its primary build and patching engine.
 
@@ -54,12 +54,17 @@ This is almost always caused by OEM Android battery management killing or freezi
 
 ---
 
-### Q: Which MicroG RE version should I download?
-Download the latest build from the **[MorpheApp/MicroG-RE Releases](https://github.com/MorpheApp/MicroG-RE/releases/latest)** page:
-- **Recommended (Most modern phones)**: `microg-*-icon-arm64-v8a.apk` (~43.5 MB). Contains only 64-bit ARM native libraries; less than half the size of universal.
-- **Universal (Safe fallback)**: `microg-*.apk` (~108 MB). Works on all Android devices (32-bit & 64-bit).
-- **Legacy 32-bit devices**: `microg-*-icon-armeabi-v7a.apk` (~41.4 MB).
+### Q: Which Morphe MicroG version should I download?
+Install **[Morphe MicroG v8.0+](https://github.com/MorpheApp/MicroG-RE/releases/latest)** (`app.morphe.android.gms`), which is required by **YouTube** / **YouTube Music** (`morphe-patches` v2.8.0+) and recommended for **Gemini** and **Antigravity**:
+- **Recommended (Most modern phones)**: `microg-*-icon-arm64-v8a.apk` (~45 MB). Contains only 64-bit ARM native libraries; less than half the size of universal.
+- **Universal (Safe fallback)**: `microg-*.apk` (~112 MB). Works on all Android devices (32-bit & 64-bit).
+- **Legacy 32-bit devices**: `microg-*-icon-armeabi-v7a.apk` (~43 MB).
 - **Hidden Launcher Icon (`-noicon`)**: Choose `-noicon` variants if you do not want the MicroG icon cluttering your app drawer (settings remain accessible via Android System Settings &rarr; Apps).
+
+> **Upgrading from MicroG RE 7.x (`app.revanced.android.gms`)**: Morphe MicroG v8.0+ uses a new package name (`app.morphe.android.gms`), so it installs separately and does not transfer existing 7.x accounts — sign in again inside v8.0+. If you also use **Google Photos** (`kazexor-patches`), keep [MicroG RE 7.6.x](https://github.com/MorpheApp/MicroG-RE/releases) installed alongside v8.0+ until third-party patches migrate.
+
+### Q: Why do I need both **Google (for Gemini)** and **Gemini**?
+On Android, the **Gemini** APK (~3.5 MB) is only a launcher shortcut — the actual Gemini AI/chat UI and settings live inside the **Google app** (~250 MB). Install **Morphe MicroG v8.0+**, **Google (for Gemini)**, and **Gemini** in the same profile (or inside Samsung Secure Folder) while keeping your stock system Google app untouched. After launching **Gemini (Morphe)** once, you can hide the extra **Google (Morphe)** launcher icon in Gemini's settings.
 
 ---
 

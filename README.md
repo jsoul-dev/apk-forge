@@ -6,7 +6,7 @@
 
 [![APK Collection](https://img.shields.io/badge/Release-APK%20Collection%20(Tag:%20all)-0070F3?style=for-the-badge&logo=github)](../../releases/tag/all)
 [![Patch Checker](https://img.shields.io/github/actions/workflow/status/jsoul-dev/apk-forge/ci.yml?label=Patch%20Checker&style=for-the-badge)](../../actions/workflows/ci.yml)
-[![MicroG RE](https://img.shields.io/badge/Prerequisite-MicroG%20RE-8A2BE2?style=for-the-badge&logo=android)](https://github.com/MorpheApp/MicroG-RE)
+[![Morphe MicroG v8+](https://img.shields.io/badge/Prerequisite-Morphe%20MicroG%20v8%2B-8A2BE2?style=for-the-badge&logo=android)](https://github.com/MorpheApp/MicroG-RE/releases/latest)
 
 </div>
 
@@ -26,13 +26,19 @@
 > - You can bookmark direct download links knowing they always resolve to the newest patched build.
 
 > [!IMPORTANT]
-> ### MicroG RE (GmsCore) Requirement
-> To sign in and use **YouTube**, **YouTube Music**, **Google Photos**, **Gemini**, or **Antigravity**, you must install [MicroG RE](https://github.com/MorpheApp/MicroG-RE/releases/latest) on your device.
+> ### Morphe MicroG v8.0+ (GmsCore) Requirement
+> To sign in and use **YouTube**, **YouTube Music**, **Gemini**, **Antigravity**, or **Google Photos**, install **[Morphe MicroG v8.0+](https://github.com/MorpheApp/MicroG-RE/releases/latest)** (`app.morphe.android.gms`) on your device.
+>
+> - **Breaking change in v8.0+**: Morphe MicroG changed its package name from `app.revanced.android.gms` (v7.x) to `app.morphe.android.gms` (v8.0+). Accounts do not migrate automatically from v7.x &mdash; sign in again inside v8.0+.
+> - **App compatibility**:
+>   - **YouTube & YouTube Music** (`morphe-patches` v2.8.0+): **Requires Morphe MicroG v8.0+**.
+>   - **Gemini & Antigravity**: **Morphe MicroG v8.0+ recommended** (also auto-detects legacy MicroG RE 7.x, which is deprecated).
+>   - **Google Photos** (`kazexor-patches`): Currently uses legacy **MicroG RE 7.x** (`app.revanced.android.gms`); you can keep [MicroG RE 7.6.x](https://github.com/MorpheApp/MicroG-RE/releases) installed alongside Morphe MicroG v8.0+ until third-party patches migrate.
 >
 > **Which file should you download?**
-> - **Recommended (Most modern phones)**: `microg-*-icon-arm64-v8a.apk` (~43.5 MB) &mdash; Optimized 64-bit build, under half the download size of universal.
-> - **Universal (Safe fallback)**: `microg-*.apk` (~108 MB) &mdash; Compatible with all devices and architectures (32-bit & 64-bit).
-> - **Legacy 32-bit phones**: `microg-*-icon-armeabi-v7a.apk` (~41.4 MB).
+> - **Recommended (Most modern phones)**: `microg-*-icon-arm64-v8a.apk` (~45 MB) &mdash; Optimized 64-bit build, under half the download size of universal.
+> - **Universal (Safe fallback)**: `microg-*.apk` (~112 MB) &mdash; Compatible with all devices and architectures (32-bit & 64-bit).
+> - **Legacy 32-bit phones**: `microg-*-icon-armeabi-v7a.apk` (~43 MB).
 > - **Hidden Launcher Icon (`-noicon`)**: Select a `-noicon` variant if you do not want the MicroG shortcut in your launcher app drawer.
 
 <p align="center">
@@ -109,10 +115,17 @@
 | **Duolingo** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) | **All Architectures (Universal)** | Android 12L+ | [Download APK](../../releases/download/all/duolingo-universal-hxreborn.apk) | Ad-free learning experience, unlimited hearts, AMOLED theme support. |
 | **Proton Mail** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) | **All Architectures (Universal)** | Android 10+ | [Download APK](../../releases/download/all/protonmail-universal-hxreborn.apk) | Pure black AMOLED dark theme, cleaner layout. |
 | **Proton VPN** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) | **All Architectures (Universal)** | Android 8.0+ | [Download APK](../../releases/download/all/protonvpn-universal-hxreborn.apk) | AMOLED dark theme, visual cleanup. |
-| **Google Photos** | [k4z3x0r/kazexor-patches](https://github.com/k4z3x0r/kazexor-patches) | **Arm64-v8a** | Android 10+ | [Download APK](../../releases/download/all/google-photos-arm64-v8a-kazexor.apk) | Unlimited Pixel backup spoofing, AMOLED theme, hides Gemini/Google One promos, privacy & 4K upgrades. Requires MicroG. |
-| **Google (for Gemini)** | [ryuya0124/gemini-microg-patches](https://github.com/ryuya0124/gemini-microg-patches) | **Arm64-v8a** | Android 11+ | [Download APK](../../releases/download/all/google-app-arm64-v8a-ryuya0124.apk) | Companion cloned Google app required by patched Gemini. Adds MicroG login, Secure Folder support, AMOLED black, Discover toggle, Drive picker, and assistant overlay. Install alongside patched Gemini and MicroG. |
-| **Gemini** | [ryuya0124/gemini-microg-patches](https://github.com/ryuya0124/gemini-microg-patches) | **Arm64-v8a** | Android 11+ | [Download APK](../../releases/download/all/gemini-arm64-v8a-ryuya0124.apk) | Standalone cloned Gemini launcher redirected to patched Google (for Gemini). Install both APKs and MicroG in the same profile (including Samsung Secure Folder). |
-| **Antigravity** | [ryuya0124/antigravity-microg-patches](https://github.com/ryuya0124/antigravity-microg-patches) | **Arm64-v8a** | Android 13+ | [Download APK](../../releases/download/all/antigravity-arm64-v8a-ryuya0124.apk) | Cloned Antigravity with MicroG sign-in (auto-switches Morphe MicroG 8.0+ / MicroG RE 7.x), Android 13+ compatibility patch, and fast startup. Requires MicroG. |
+| **Google Photos** | [k4z3x0r/kazexor-patches](https://github.com/k4z3x0r/kazexor-patches) | **Arm64-v8a** | Android 10+ | [Download APK](../../releases/download/all/google-photos-arm64-v8a-kazexor.apk) | Unlimited Pixel backup spoofing, AMOLED theme, hides Gemini/Google One promos, privacy & 4K upgrades. Requires legacy MicroG RE 7.x for sign-in (works offline without it). |
+| **Google (for Gemini)** | [ryuya0124/gemini-microg-patches](https://github.com/ryuya0124/gemini-microg-patches) | **Arm64-v8a** | Android 11+ | [Download APK](../../releases/download/all/google-app-arm64-v8a-ryuya0124.apk) | **Required companion for patched Gemini** (Gemini is only a launcher; the actual AI/chat engine lives in the Google app). Adds Morphe MicroG v8+ login, Secure Folder support, AMOLED black, Discover toggle, Drive picker, and assistant overlay. |
+| **Gemini** | [ryuya0124/gemini-microg-patches](https://github.com/ryuya0124/gemini-microg-patches) | **Arm64-v8a** | Android 11+ | [Download APK](../../releases/download/all/gemini-arm64-v8a-ryuya0124.apk) | Cloned Gemini launcher redirected to **Google (for Gemini)**. Install **both** APKs + **Morphe MicroG v8.0+** in the same profile (including Samsung Secure Folder). |
+| **Antigravity** | [ryuya0124/antigravity-microg-patches](https://github.com/ryuya0124/antigravity-microg-patches) | **Arm64-v8a** | Android 13+ | [Download APK](../../releases/download/all/antigravity-arm64-v8a-ryuya0124.apk) | Cloned Antigravity with **Morphe MicroG v8.0+** sign-in, Android 13+ compatibility patch, and fast startup. |
+
+> [!NOTE]
+> ### Why does Gemini require **Google (for Gemini)**?
+> On Android, the standalone **Gemini** app (~3.5 MB) is only a lightweight launcher &mdash; the actual Gemini chat UI, assistant, and settings live inside the **Google app** (~250 MB).
+> - Keep your phone's built-in Google app intact and install **Morphe MicroG v8.0+**, **Google (for Gemini)**, and **Gemini** in the same profile (or all three inside Samsung Secure Folder).
+> - Both APKs are patched from the same bundle into separate `.morphe` clones so they coexist cleanly with stock apps.
+> - **Tip**: Don't want a second **Google (Morphe)** icon in your app drawer? Open **Gemini (Morphe)** once and enable the option in Gemini's settings to hide the Google (Morphe) icon.
 
 <p align="center">
   <picture>
@@ -155,7 +168,7 @@ Yes, as long as both APKs were signed with the same keystore. All Morphe-patched
 <details>
 <summary><b>2. YouTube / YouTube Music / Google Photos / Gemini / Antigravity crashes on launch or won't log in. What do I do?</b></summary>
 <br>
-Install <a href="https://github.com/MorpheApp/MicroG-RE/releases/latest">MicroG RE</a> first, then disable battery optimization for MicroG RE in your phone's Android settings to ensure smooth background synchronization.
+Install <a href="https://github.com/MorpheApp/MicroG-RE/releases/latest">Morphe MicroG v8.0+</a> (<code>app.morphe.android.gms</code>) first, sign in to your Google account inside it, and disable battery optimization for MicroG in Android settings. For <b>Gemini</b>, make sure both <b>Google (for Gemini)</b> and <b>Gemini</b> are installed in the same profile as MicroG. For <b>Google Photos</b>, legacy <a href="https://github.com/MorpheApp/MicroG-RE/releases">MicroG RE 7.x</a> (<code>app.revanced.android.gms</code>) is currently required for sign-in and can coexist alongside Morphe MicroG v8.0+.
 </details>
 
 <details>
