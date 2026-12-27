@@ -29,7 +29,7 @@
 > ### Morphe MicroG v8.0+ (GmsCore) Requirement
 > To sign in and use **YouTube**, **YouTube Music**, **Gemini**, **Antigravity**, or **Google Photos**, install **[Morphe MicroG v8.0+](https://github.com/MorpheApp/MicroG-RE/releases/latest)** (`app.morphe.android.gms`) on your device.
 >
-> - **Breaking change in v8.0+**: Morphe MicroG changed its package name from `app.revanced.android.gms` (v7.x) to `app.morphe.android.gms` (v8.0+). Accounts do not migrate automatically from v7.x &mdash; sign in again inside v8.0+.
+> - **Breaking change in v8.0+**: Morphe MicroG changed its package name from `app.revanced.android.gms` (v7.x and older) to `app.morphe.android.gms` (v8.0+). It installs as a separate app and automatically migrates your accounts and settings from any existing v7.x or older MicroG install on first use (install v8.0+ *before* uninstalling your old MicroG to keep your accounts).
 > - **App compatibility**:
 >   - **YouTube & YouTube Music** (`morphe-patches` v2.8.0+): **Requires Morphe MicroG v8.0+**.
 >   - **Gemini & Antigravity**: **Morphe MicroG v8.0+ recommended** (also auto-detects legacy MicroG RE 7.x, which is deprecated).

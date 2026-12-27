@@ -11,7 +11,7 @@ Required for Google Account login and push notifications on **YouTube**, **YouTu
 
 📥 **Latest Morphe MicroG Release (v8.0+)**: [MorpheApp/MicroG-RE Releases](https://github.com/MorpheApp/MicroG-RE/releases/latest)
 
-- **Breaking change in v8.0+**: The package name changed from `app.revanced.android.gms` (v7.x) to `app.morphe.android.gms` (v8.0+). **YouTube** & **YouTube Music** require v8.0+, and **Gemini** & **Antigravity** recommend v8.0+. Accounts do not transfer from 7.x, so sign in again in v8.0+.
+- **Breaking change in v8.0+**: The package name changed from `app.revanced.android.gms` (v7.x and older) to `app.morphe.android.gms` (v8.0+). **YouTube** & **YouTube Music** require v8.0+, and **Gemini** & **Antigravity** recommend v8.0+. v8.0+ installs separately and automatically migrates accounts and settings from an existing older MicroG on first use (install v8.0+ before uninstalling the old one).
 - **Google Photos**: Currently targets legacy [MicroG RE 7.x](https://github.com/MorpheApp/MicroG-RE/releases) (`app.revanced.android.gms`), which can remain installed alongside Morphe MicroG v8.0+.
 - **Gemini setup**: **Gemini** is only a launcher — install **both** `google-app-arm64-v8a-ryuya0124.apk` and `gemini-arm64-v8a-ryuya0124.apk` alongside Morphe MicroG v8.0+ in the same profile (you can hide the extra `Google (Morphe)` icon from Gemini's settings).
 

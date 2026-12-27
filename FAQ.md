@@ -61,7 +61,7 @@ Install **[Morphe MicroG v8.0+](https://github.com/MorpheApp/MicroG-RE/releases/
 - **Legacy 32-bit devices**: `microg-*-icon-armeabi-v7a.apk` (~43 MB).
 - **Hidden Launcher Icon (`-noicon`)**: Choose `-noicon` variants if you do not want the MicroG icon cluttering your app drawer (settings remain accessible via Android System Settings &rarr; Apps).
 
-> **Upgrading from MicroG RE 7.x (`app.revanced.android.gms`)**: Morphe MicroG v8.0+ uses a new package name (`app.morphe.android.gms`), so it installs separately and does not transfer existing 7.x accounts — sign in again inside v8.0+. If you also use **Google Photos** (`kazexor-patches`), keep [MicroG RE 7.6.x](https://github.com/MorpheApp/MicroG-RE/releases) installed alongside v8.0+ until third-party patches migrate.
+> **Upgrading from MicroG RE v7.x or older (`app.revanced.android.gms`)**: Morphe MicroG v8.0+ uses a new package name (`app.morphe.android.gms`), so it installs as a separate app and automatically migrates your accounts and settings from an existing older MicroG on first use (install v8.0+ *before* uninstalling the old one). If you also use **Google Photos** (`kazexor-patches`), keep your older MicroG installed alongside v8.0+ until third-party patches migrate.
 
 ### Q: Why do I need both **Google (for Gemini)** and **Gemini**?
 On Android, the **Gemini** APK (~3.5 MB) is only a launcher shortcut — the actual Gemini AI/chat UI and settings live inside the **Google app** (~250 MB). Install **Morphe MicroG v8.0+**, **Google (for Gemini)**, and **Gemini** in the same profile (or inside Samsung Secure Folder) while keeping your stock system Google app untouched. After launching **Gemini (Morphe)** once, you can hide the extra **Google (Morphe)** launcher icon in Gemini's settings.
