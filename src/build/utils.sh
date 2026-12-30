@@ -375,6 +375,7 @@ _cf_get() {
 # invisible-playwright render request, used as the Cloudflare bypass
 _invpw_get() {
 	local url=$1
+	cf_last_status=0
 	local endpoint="${INVPW_WS:-}"
 	[[ -n "$endpoint" ]] || endpoint="$(cat /tmp/invpw-ws-endpoint.txt 2>/dev/null || true)"
 	if [[ -z "$endpoint" ]]; then
@@ -399,6 +400,7 @@ _invpw_get() {
 	}
 	rm -f "$invpw_err"
 	status=$(echo "$result" | jq -r '.status // 0' 2>/dev/null)
+	cf_last_status="${status:-0}"
 	if [[ "$status" =~ ^[0-9]+$ && "$status" -ge 400 ]]; then
 		rendered_title=$(echo "$result" | jq -r '.title // empty' 2>/dev/null)
 		yellow_log "[!] invisible-playwright HTTP $status${rendered_title:+ (title: $rendered_title)} for $url"
@@ -667,9 +669,17 @@ _get_apkmirror() {
 				local list_path="${list_url%%\?*}"
 				page_url="${list_path%/}/page/$page_num/?${list_url#*\?}"
 			fi
-			_cf_get "$page_url" || return 1
+			if ! _cf_get "$page_url"; then
+				if [[ $page_num -gt 1 && "${cf_last_status:-0}" == "404" ]]; then
+					break
+				fi
+				return 1
+			fi
 			local page_rows_json
 			page_rows_json=$(_apkmirror_rows_json "$html")
+			if [[ -z "$page_rows_json" || "$page_rows_json" == "[]" ]]; then
+				[[ $page_num -gt 1 ]] && break
+			fi
 			if [[ -n "$target_ver_dot" ]]; then
 				version_href=$(jq -r --arg v "$target_ver_dot" '
 					first(.[] | select(.text | split($v) as $parts |
