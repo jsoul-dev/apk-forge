@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 160" width="840" height="160" role="img" aria-labelledby="title">
+  <title id="title">APK Forge wordmark</title>
+  <g id="wordmark">
+    <path fill="#0F172A" fill-rule="evenodd" d="M 65.31 26 H 81.59 L 120.9 134 H 101.21 L 92.85 111.03 H 54.05 L 45.69 134 H 26 Z M 73.45 57.73 L 87.06 95.12 H 59.84 Z"/>
+    <path fill="#0F172A" fill-rule="evenodd" d="M 133.9 26 H 173.32 A 30.78 30.78 0 0 1 173.32 87.56 H 152.4 V 134 H 133.9 Z M 152.4 41.91 V 71.65 H 173.32 A 14.87 14.87 0 0 0 173.32 41.91 Z"/>
+    <path fill="#0F172A" fill-rule="evenodd" d="M 218.1 26 H 236.6 V 57.43 L 268.02 26 H 292.62 L 238.62 80 L 292.62 134 H 268.02 L 236.6 102.57 V 134 H 218.1 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 331.5 26 H 396.3 V 36.75 H 344 V 74.6 H 386.58 V 85.35 H 344 V 134 H 331.5 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 456.89 23.41 A 56.59 56.59 0 1 1 456.89 136.59 A 56.59 56.59 0 1 1 456.89 23.41 Z M 456.89 34.16 A 44.09 45.84 0 1 0 456.89 125.84 A 44.09 45.84 0 1 0 456.89 34.16 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 525.48 26 H 566.52 A 30.24 30.24 0 0 1 578.01 84.21 L 606.75 134 H 592.9 L 565.46 86.48 H 537.98 V 134 H 525.48 Z M 537.98 36.75 V 75.73 H 566.52 A 19.49 19.49 0 0 0 566.52 36.75 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 724.35 51.7 A 56.59 56.59 0 1 0 731.91 78.39 H 679.87 V 89.14 H 718.48 A 44.09 44.09 0 1 1 713.53 57.95 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 746.93 26 H 813.89 V 36.75 H 759.43 V 74.6 H 803.85 V 85.35 H 759.43 V 123.25 H 813.89 V 134 H 746.93 Z"/>
+  </g>
+</svg>

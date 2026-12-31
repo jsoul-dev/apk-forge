@@ -1,6 +1,10 @@
 <div align="center">
 
-# <picture><source srcset="assets/icons/forge.svg"><img src="assets/icons/forge.svg" width="32" height="32" alt="Forge" /></picture> APK Forge <picture><source srcset="assets/icons/forge.svg"><img src="assets/icons/forge.svg" width="32" height="32" alt="Forge" /></picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
+  <img src="assets/logo-light.svg" width="380" alt="APK Forge" />
+</picture>
 
 **Automated, continuously updated Android applications patched with modern Morphe & LSPatch frameworks.**
 

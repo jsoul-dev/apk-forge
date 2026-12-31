@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 544 360" width="544" height="360" role="img" aria-labelledby="title">
+  <title id="title">APK Forge stacked logo (dark mode)</title>
+  <g id="symbol" transform="translate(179.84 26) scale(0.72)">
+    <path fill="#F8FAFC" d="M 117 48.85 H 54.85 L 26.85 76.85 V 201.15 L 54.85 229.15 H 179.15 L 207.15 201.15 V 139 H 174.85 V 187.77 L 165.77 196.85 H 68.23 L 59.15 187.77 V 90.23 L 68.23 81.15 H 117 Z"/>
+    <path fill="#3B82F6" d="M 139.85 26.85 H 201.15 L 229.15 54.85 V 116.15 H 139.85 Z"/>
+  </g>
+  <g id="wordmark">
+    <path fill="#F8FAFC" fill-rule="evenodd" d="M 61.99 248 H 71.32 L 94.62 312 H 83.34 L 78.27 298.08 H 55.05 L 49.98 312 H 38.7 Z M 66.66 266.18 L 74.95 288.96 H 58.37 Z"/>
+    <path fill="#F8FAFC" fill-rule="evenodd" d="M 102.32 248 H 125.68 A 18.24 18.24 0 0 1 125.68 284.48 H 112.92 V 312 H 102.32 Z M 112.92 257.12 V 275.36 H 125.68 A 9.12 9.12 0 0 0 125.68 257.12 Z"/>
+    <path fill="#F8FAFC" fill-rule="evenodd" d="M 152.22 248 H 162.82 V 267.47 L 182.28 248 H 196.38 L 164.38 280 L 196.38 312 H 182.28 L 162.82 292.53 V 312 H 152.22 Z"/>
+    <path fill="#CBD5E1" fill-rule="evenodd" d="M 219.42 248 H 257.82 V 254.19 H 226.62 V 276.8 H 252.06 V 282.99 H 226.62 V 312 H 219.42 Z"/>
+    <path fill="#CBD5E1" fill-rule="evenodd" d="M 293.73 246.46 A 33.54 33.54 0 1 1 293.73 313.54 A 33.54 33.54 0 1 1 293.73 246.46 Z M 293.73 252.65 A 26.34 27.35 0 1 0 293.73 307.35 A 26.34 27.35 0 1 0 293.73 252.65 Z"/>
+    <path fill="#CBD5E1" fill-rule="evenodd" d="M 334.38 248 H 358.7 A 17.92 17.92 0 0 1 365.51 282.5 L 382.54 312 H 374.56 L 358.3 283.84 H 341.58 V 312 H 334.38 Z M 341.58 254.19 V 277.65 H 358.7 A 11.73 11.73 0 0 0 358.7 254.19 Z"/>
+    <path fill="#CBD5E1" fill-rule="evenodd" d="M 452.24 263.23 A 33.54 33.54 0 1 0 456.72 279.07 H 425.88 V 285.26 H 449 A 26.34 26.34 0 1 1 446 266.83 Z"/>
+    <path fill="#CBD5E1" fill-rule="evenodd" d="M 465.62 248 H 505.3 V 254.19 H 472.82 V 276.8 H 499.35 V 282.99 H 472.82 V 305.81 H 505.3 V 312 H 465.62 Z"/>
+  </g>
+</svg>

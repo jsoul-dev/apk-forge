@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 544 360" width="544" height="360" role="img" aria-labelledby="title">
+  <title id="title">APK Forge stacked logo</title>
+  <g id="symbol" transform="translate(179.84 26) scale(0.72)">
+    <path fill="#0F172A" d="M 117 48 H 54 L 26 76 V 202 L 54 230 H 180 L 208 202 V 139 H 174 V 187.92 L 165.92 196 H 68.08 L 60 187.92 V 90.08 L 68.08 82 H 117 Z"/>
+    <path fill="#0070F3" d="M 139 26 H 202 L 230 54 V 117 H 139 Z"/>
+  </g>
+  <g id="wordmark">
+    <path fill="#0F172A" fill-rule="evenodd" d="M 61.82 248 H 71.5 L 94.79 312 H 83.09 L 78.14 298.42 H 55.17 L 50.23 312 H 38.52 Z M 66.66 266.86 L 74.7 288.96 H 58.62 Z"/>
+    <path fill="#0F172A" fill-rule="evenodd" d="M 102.5 248 H 125.86 A 18.24 18.24 0 0 1 125.86 284.48 H 113.5 V 312 H 102.5 Z M 113.5 257.46 V 275.02 H 125.86 A 8.78 8.78 0 0 0 125.86 257.46 Z"/>
+    <path fill="#0F172A" fill-rule="evenodd" d="M 152.39 248 H 163.39 V 266.54 L 181.93 248 H 196.55 L 164.55 280 L 196.55 312 H 181.93 L 163.39 293.46 V 312 H 152.39 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 219.59 248 H 257.99 V 254.45 H 227.09 V 276.8 H 252.23 V 283.25 H 227.09 V 312 H 219.59 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 293.9 246.46 A 33.54 33.54 0 1 1 293.9 313.54 A 33.54 33.54 0 1 1 293.9 246.46 Z M 293.9 252.91 A 26.04 27.09 0 1 0 293.9 307.09 A 26.04 27.09 0 1 0 293.9 252.91 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 334.55 248 H 358.87 A 17.92 17.92 0 0 1 365.68 282.5 L 382.72 312 H 374.4 L 358.14 283.84 H 342.05 V 312 H 334.55 Z M 342.05 254.45 V 277.39 H 358.87 A 11.47 11.47 0 0 0 358.87 254.45 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 452.41 263.23 A 33.54 33.54 0 1 0 456.89 279.03 H 426.05 V 285.48 H 448.82 A 26.04 26.04 0 1 1 445.92 266.98 Z"/>
+    <path fill="#334155" fill-rule="evenodd" d="M 465.8 248 H 505.48 V 254.45 H 473.3 V 276.8 H 499.52 V 283.25 H 473.3 V 305.55 H 505.48 V 312 H 465.8 Z"/>
+  </g>
+</svg>
